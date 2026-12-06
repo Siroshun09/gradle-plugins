@@ -41,7 +41,8 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
 
     /** Compiles against the Paper API (it is not bundled) and tests with it. */
     fun paper(api: Provider<MinimalExternalModuleDependency>) {
-        useApi(api)
+        project.dependencies.add("compileOnly", api)
+        project.dependencies.add("testImplementation", api)
         setVersion(
             api.map {
                 val constraint = it.versionConstraint
@@ -49,13 +50,6 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
                     .firstOrNull { v -> v.isNotEmpty() } ?: throw noVersion(it.toString())
             }
         )
-    }
-
-    /** Same, with a notation such as `"io.papermc.paper:paper-api:26.3.build.273-stable"`. */
-    fun paper(notation: String) {
-        useApi(notation)
-        val version = notation.split(':').getOrNull(2)?.substringBefore('@')?.takeIf { it.isNotEmpty() } ?: throw noVersion(notation)
-        setVersion(project.provider { version })
     }
 
     private fun setVersion(version: Provider<String>) {
@@ -66,11 +60,6 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     /** `paper-plugin.yml`. */
     fun paperDescriptor() {
         descriptorFile.set("paper-plugin.yml")
-    }
-
-    private fun useApi(notation: Any) {
-        project.dependencies.add("compileOnly", notation)
-        project.dependencies.add("testImplementation", notation)
     }
 }
 

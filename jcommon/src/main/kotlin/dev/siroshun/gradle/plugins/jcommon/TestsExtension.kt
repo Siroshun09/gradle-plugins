@@ -14,12 +14,6 @@ abstract class TestsExtension @Inject constructor(private val dependencies: Depe
         addJupiter()
     }
 
-    /** Same, with a notation such as `"org.junit:junit-bom:6.1.3"`. */
-    fun junit(bom: String) {
-        dependencies.add("testImplementation", dependencies.platform(bom))
-        addJupiter()
-    }
-
     private fun addJupiter() {
         dependencies.add("testImplementation", "org.junit.jupiter:junit-jupiter")
         // Gradle 9 does not provide the launcher any more; it has to be on the runtime classpath.
