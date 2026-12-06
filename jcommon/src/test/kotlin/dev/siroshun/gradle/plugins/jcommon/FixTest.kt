@@ -23,6 +23,9 @@ class FixTest {
 
     companion object {
         @JvmStatic
+        fun versions(): List<String> = GradleVersions.all()
+
+        @JvmStatic
         fun matrix(): List<Arguments> =
             GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
     }
@@ -32,17 +35,19 @@ class FixTest {
         import static java.util.Objects.requireNonNull;
         import com.example.Foo;
         import java.util.Map;
+        import javax.annotation.Nullable;
         import java.io.File;
 
         class A {${" "}${" "}
             List<String> list;
             Map<String, Foo> map;
-            Object o = requireNonNull(null);
+            @Nullable Object o = requireNonNull(null);
         }""".trimIndent()
 
     private val fixed = """
         import com.example.Foo;
 
+        import javax.annotation.Nullable;
         import java.util.List;
         import java.util.Map;
 
@@ -51,7 +56,7 @@ class FixTest {
         class A {
             List<String> list;
             Map<String, Foo> map;
-            Object o = requireNonNull(null);
+            @Nullable Object o = requireNonNull(null);
         }
         """.trimIndent()
 
@@ -72,5 +77,14 @@ class FixTest {
         assertEquals(fixed + "\n", dir.resolve("src/main/java/A.java").readText())
 
         Builds.run(project, version, mode, "-q", "spotlessCheck").assertMaxLines(0)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `check enforces the fixes and quick does not`(version: String) {
+        val check = Builds.run(project(), version, BuildMode.PLAIN, "check", "--dry-run").output()
+        val quick = Builds.run(project(), version, BuildMode.PLAIN, "quick", "--dry-run").output()
+        assertTrue(":spotlessCheck SKIPPED" in check, check)
+        assertTrue("spotless" !in quick, quick)
     }
 }

@@ -74,10 +74,14 @@ abstract class JCommonPlugin : Plugin<Project> {
 
     // `fix` applies the deterministic fixes (design 6); `check` verifies them. They never change line breaks:
     // a full formatter is not part of the base (design 13.1, D6).
+    // Spotless resolves google-java-format from the project's repositories, so a project needs a repository that serves
+    // Maven Central (until the settings plugin declares them). The plugin does not add one: with repositories declared
+    // in settings, a project repository would be rejected.
     private fun configureFix(target: Project) {
         target.plugins.apply(SpotlessPlugin::class.java)
         target.extensions.configure(SpotlessExtension::class.java) {
             java {
+                target("src/**/*.java") // not generated sources that a project adds to a source set
                 removeUnusedImports()
                 importOrder("", "javax|java", "\\#") // IntelliJ's default: others, then javax/java, then static
                 trimTrailingWhitespace()
