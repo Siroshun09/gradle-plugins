@@ -51,11 +51,26 @@ It publishes the jar with its sources and javadoc jars and a POM made from the b
 
 Each Java subproject needs its own `publication { }` block (there is no root-level sharing). Only the `maven` publication this plugin creates is staged and verified.
 
-v1's `mavenPublication { }` (arbitrary `pom` actions, repositories) is removed. `maven-central-portal` still has the v1 behavior until it is rewritten to consume `centralStaging`.
+v1's `mavenPublication { }` (arbitrary `pom` actions, repositories) is removed.
 
 ### maven-central-portal
 
-Plugin for uploading artifacts to Maven Central Portal. 
+Plugin for uploading what `maven-publication` staged to the Maven Central Portal (v2).
+
+```kotlin
+plugins {
+    id("dev.siroshun.gradle.plugins.maven-publication")   // a single-module repository
+    id("dev.siroshun.gradle.plugins.maven-central-portal")
+}
+// several modules: apply maven-publication in each of them and, in the root,
+centralPortal { modules(":api", ":io-gson") }
+```
+
+- `bundleForCentral` zips the modules' staging directories. `verifyCentralBundle` runs first and refuses what Central's validation would reject: a missing jar, sources jar, javadoc jar or POM, unsigned files, and snapshots.
+- `uploadToMavenCentralPortal` uploads the bundle and waits for the Portal (a rejected deployment fails the build with the Portal's reasons; with `AUTOMATIC` until it is published, otherwise until it is validated). It refuses snapshots and runs only with `-Prelease` or in CI.
+- Credentials are Gradle properties: `mavenCentralPortal.username`, `mavenCentralPortal.password`, and optionally `mavenCentralPortal.publishingType` (`AUTOMATIC` or `USER_MANAGED`).
+
+v1's `mavenCentralPortal { }` (`stagingDirectory`, `bundledZipFile`, `publishSnapshot`) is removed.
 
 ### settings
 
