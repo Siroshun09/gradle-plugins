@@ -11,7 +11,12 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 
-/** The same summary, produced from a real JUnit run and a real compiler. */
+/**
+ * The same summary, produced from a real JUnit run and a real compiler.
+ *
+ * Needs network access (the sample builds download JUnit). Only the isolated projects mode runs here: it is the
+ * strictest one, and [SummaryTest] covers every mode and the configuration cache reuse.
+ */
 class RealBuildTest {
 
     @TempDir
@@ -30,7 +35,7 @@ class RealBuildTest {
             plugins { java }
             repositories { mavenCentral() }
             dependencies {
-                testImplementation(platform("org.junit:junit-bom:6.1.3"))
+                testImplementation(platform("org.junit:junit-bom:${System.getProperty("testkit.junitVersion")}"))
                 testImplementation("org.junit.jupiter:junit-jupiter")
                 testRuntimeOnly("org.junit.platform:junit-platform-launcher")
             }
@@ -66,6 +71,8 @@ class RealBuildTest {
         val project = project("class SampleTest { int x = \"not an int\"; }\n")
         val outcome = Builds.runAndFail(project, version, BuildMode.ISOLATED_PROJECTS, "-q", "test")
         assertTrue(outcome.output().contains("SampleTest.java"), outcome.output())
+        assertTrue(outcome.output().contains("FAIL build:"), outcome.output())
+        assertTrue(outcome.lines().none { it.contains("test: ") }, outcome.output())
         outcome.assertMaxLines(30)
     }
 
