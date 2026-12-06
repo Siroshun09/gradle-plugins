@@ -27,6 +27,8 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 rootProject.name = "gradle-plugins"
 
+include("testkit") // internal test support for the plugins; not published
+
 sequenceOf(
     "aggregated-javadoc",
     "aggregated-javadoc-collector",
