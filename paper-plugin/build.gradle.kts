@@ -26,8 +26,7 @@ gradlePlugin {
 }
 
 dependencies {
-    api(projects.gradlePluginsJcommon)
-    implementation(libs.shadow)
+    api(projects.gradlePluginsPluginJar)
 }
 
 kotlin {

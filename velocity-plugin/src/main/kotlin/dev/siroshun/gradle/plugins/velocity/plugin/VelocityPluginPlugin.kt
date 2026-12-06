@@ -1,0 +1,18 @@
+package dev.siroshun.gradle.plugins.velocity.plugin
+
+import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
+import org.gradle.api.Plugin
+import org.gradle.api.Project
+
+/**
+ * A Velocity plugin: `jcommon`, the Velocity API, `velocity-plugin.json` with the project version in it, and a jar
+ * that bundles the `implementation` dependencies.
+ */
+abstract class VelocityPluginPlugin : Plugin<Project> {
+
+    override fun apply(target: Project) {
+        val extension = target.extensions.create("velocityPlugin", VelocityPluginExtension::class.java)
+        val descriptor = target.objects.property(String::class.java).convention("velocity-plugin.json")
+        PluginJar.apply(target, descriptor, extension.jarName, target.objects.property(String::class.java))
+    }
+}

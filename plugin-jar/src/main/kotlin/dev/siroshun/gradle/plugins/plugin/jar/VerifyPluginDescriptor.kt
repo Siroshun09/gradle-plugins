@@ -1,4 +1,4 @@
-package dev.siroshun.gradle.plugins.paper.plugin
+package dev.siroshun.gradle.plugins.plugin.jar
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -27,7 +27,7 @@ abstract class VerifyPluginDescriptor : DefaultTask() {
         if (!file.isFile) {
             throw GradleException(
                 "Invalid plugin descriptor\n  $name is not in src/main/resources.\n" +
-                    "  Possible solution: add it, or use paperDescriptor() in paperPlugin { } if you have paper-plugin.yml."
+                    "  Possible solution: add it, or use paperDescriptor() if you have the other descriptor of your platform."
             )
         }
     }
