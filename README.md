@@ -26,7 +26,7 @@ jdk { release = 21; testOn(21, 25) }
 
 ### java-lib
 
-Plugin for a Java library: `jcommon`, the `api` / `compileOnlyApi` configurations, and `maven-publication` (so `publication { }` is required, and `check` fails without it). In the root project it also applies `maven-central-portal`, so a single-module repository needs nothing else. In a multi-module repository whose root is not a module, apply `java-lib` in each module and `maven-central-portal` (with `centralPortal { modules(...) }`) in the root.
+Plugin for a Java library: `jcommon`, the `api` / `compileOnlyApi` configurations, and `maven-publication` (so `publication { }` is required, and `check` fails without it). In the root project it also applies `maven-central-portal`, so a single-module repository needs nothing else. A multi-module repository whose root is not a module applies `maven-central-portal` in its root instead (see below).
 
 ```kotlin
 plugins { id("dev.siroshun.gradle.plugins.java-lib") }

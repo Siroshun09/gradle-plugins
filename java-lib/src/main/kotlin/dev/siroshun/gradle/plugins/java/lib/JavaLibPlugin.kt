@@ -10,8 +10,7 @@ import org.gradle.api.plugins.JavaLibraryPlugin
 /**
  * A Java library: the base, the `api` / `compileOnlyApi` configurations and `publication { }`.
  *
- * Uploading to the Central Portal is a concern of the repository, so it is applied to the root project only. A
- * multi-module repository whose root is not a module applies `maven-central-portal` there itself, instead of this plugin.
+ * Uploading is a concern of the repository, so `maven-central-portal` is applied to the root project only.
  */
 abstract class JavaLibPlugin : Plugin<Project> {
 
