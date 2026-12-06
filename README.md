@@ -96,7 +96,8 @@ tasks.runServer { minecraftVersion(paperPlugin.minecraftVersion.get()) }
 ```
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
-- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories.
+- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories. The plain jar is what a Maven publication would publish; plugins are not published.
+- `jdk.release` defaults to 25 (what Paper's current API needs); set it for an older Paper API that runs on Java 21.
 
 ### settings
 

@@ -30,12 +30,14 @@ abstract class PaperPluginPlugin : Plugin<Project> {
         val resources = target.tasks.named("processResources", ProcessResources::class.java) {
             inputs.property("projectVersion", version)
             inputs.property("minecraftVersion", extension.minecraftVersion.orElse(""))
+            inputs.property("descriptorFile", extension.descriptorFile)
+            filteringCharset = "UTF-8"
             val descriptor = extension.descriptorFile
             val minecraft = extension.minecraftVersion
             eachFile {
                 if (path == descriptor.get()) {
                     // A placeholder without a value fails the build here, naming it.
-                    expand(listOfNotNull("projectVersion" to version.get(), minecraft.orNull?.let { "minecraftVersion" to it }).toMap())
+                    expand(listOfNotNull("projectVersion" to version.get(), minecraft.orNull?.let { "minecraftVersion" to it }).toMap()) { escapeBackslash.set(true) }
                 }
             }
         }
@@ -50,6 +52,7 @@ abstract class PaperPluginPlugin : Plugin<Project> {
             group = "verification"
             description = "Checks that the plugin descriptor is in the resources and has no placeholder left."
             descriptorName.set(extension.descriptorFile)
+            dependsOn(resources)
             resourcesDirectory.set(target.layout.dir(resources.map { it.destinationDir }))
         }
         target.tasks.named("check") { dependsOn(verify) }

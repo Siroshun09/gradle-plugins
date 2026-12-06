@@ -5,9 +5,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputDirectory
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 
@@ -18,8 +16,8 @@ abstract class VerifyPluginDescriptor : DefaultTask() {
     @get:Input
     abstract val descriptorName: Property<String>
 
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
+    // Not an input: the directory does not exist when the project has no resources, which is what this reports.
+    @get:Internal
     abstract val resourcesDirectory: DirectoryProperty
 
     @TaskAction

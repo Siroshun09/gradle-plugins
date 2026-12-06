@@ -113,4 +113,41 @@ class PaperPluginTest {
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "show")
         assertTrue("https://repo.papermc.io/repository/maven-public/" in outcome.output(), outcome.output())
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `backslashes and non-ASCII text in the descriptor are kept`(version: String) {
+        val project = plugin(descriptor = "name: Sample\nversion: \${projectVersion}\ndescription: \"日本語 C:\\temp\"\n")
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "processResources")
+        assertEquals(
+            "name: Sample\nversion: 1.2.3\ndescription: \"日本語 C:\\temp\"\n",
+            Files.readString(dir.resolve("build/resources/main/plugin.yml")),
+        )
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `switching to the paper descriptor is picked up`(version: String) {
+        val project = plugin(block = "paperPlugin { paperDescriptor() }").file("src/main/resources/paper-plugin.yml", "version: \${projectVersion}\n")
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
+        assertEquals("version: 1.2.3\n", Files.readString(dir.resolve("build/resources/main/paper-plugin.yml")))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a missing resources directory is reported as a missing descriptor`(version: String) {
+        val project = plugin()
+        Files.delete(dir.resolve("src/main/resources/plugin.yml"))
+        Files.delete(dir.resolve("src/main/resources"))
+        val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
+        assertTrue("plugin.yml is not in src/main/resources" in outcome.output(), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a Paper API without a version is refused`(version: String) {
+        val project = plugin(block = "paperPlugin { paper(\"io.papermc.paper:paper-api\") }")
+        val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "processResources")
+        assertTrue("has no fixed version" in outcome.output(), outcome.output())
+    }
 }
