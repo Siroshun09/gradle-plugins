@@ -50,7 +50,7 @@ class PaperNmsTest {
     @MethodSource("versions")
     fun `the server is in the plugin by default and in the tests only when asked`(version: String) {
         val default = Builds.run(plugin(""), version, BuildMode.PLAIN, "-q", "show").lines().single { it.startsWith("server=") }
-        assertTrue("compileOnly" in default, default)
+        assertEquals("server=[compileOnly, testImplementation]", default)
         val testsOnly = Builds.run(plugin("paperNms { inTestsOnly() }"), version, BuildMode.PLAIN, "-q", "show").lines().single { it.startsWith("server=") }
         assertEquals("server=[testImplementation]", testsOnly)
     }

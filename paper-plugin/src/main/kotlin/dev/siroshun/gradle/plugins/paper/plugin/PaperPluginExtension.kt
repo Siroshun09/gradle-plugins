@@ -74,13 +74,13 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
         descriptorFile.set("paper-plugin.yml")
     }
 
-    private fun noVersion(api: String) = GradleException(
-        "Invalid Paper API version\n  $api has no fixed version to derive the Minecraft version from.\n" +
-            "  Possible solution: declare it with one version, e.g. \"io.papermc.paper:paper-api:26.3.build.273-stable\"."
-    )
-
     private fun useApi(notation: Any) {
         project.dependencies.add("compileOnly", notation)
         project.dependencies.add("testImplementation", notation)
     }
 }
+
+private fun noVersion(api: String) = GradleException(
+    "Invalid Paper API version\n  $api has no fixed version to derive the Minecraft version from.\n" +
+        "  Possible solution: declare it with one version, e.g. \"io.papermc.paper:paper-api:26.3.build.273-stable\"."
+)
