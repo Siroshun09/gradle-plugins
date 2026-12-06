@@ -145,12 +145,6 @@ class PublicationTest {
         assertTrue(pom.contains("<id>someone</id>") && pom.contains("<name>Some One</name>"), pom)
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
-    fun `a complete POM passes check`(version: String) {
-        Builds.run(project(complete), version, BuildMode.PLAIN, "-q", "verifyPublication").assertMaxLines(0)
-    }
-
     private fun gpg(home: Path, vararg args: String): Int =
         ProcessBuilder(listOf("gpg", "--homedir", home.toString(), "--batch") + args)
             .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor()

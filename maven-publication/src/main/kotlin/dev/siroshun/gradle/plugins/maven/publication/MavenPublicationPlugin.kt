@@ -6,7 +6,6 @@ import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
@@ -35,8 +34,6 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
         }
         // A project without the Java plugin (an aggregator root) has nothing to publish: it is left alone.
         target.pluginManager.withPlugin("java") {
-            // The staging directory holds exactly the publications being made, not the leftovers of an earlier version.
-            val cleanStaging = target.tasks.register("cleanStaging", Delete::class.java) { delete(stagingDir) }
             val verify = target.tasks.register("verifyPublication", VerifyPublication::class.java) {
                 group = "verification"
                 description = "Checks that the POM has what Maven Central requires."
@@ -45,13 +42,11 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                 licenses.set(extension.licenses)
                 developers.set(extension.developers)
             }
-            // Verify first: a failing check must not cost the last good staging directory.
-            cleanStaging.configure { mustRunAfter(verify) }
             target.tasks.named("check") { dependsOn(verify) }
             if (target.state.executed) {
-                publishJava(target, extension, publishing, stagingDir, verify, cleanStaging)
+                publishJava(target, extension, publishing, stagingDir, verify)
             } else {
-                target.afterEvaluate { publishJava(this, extension, publishing, stagingDir, verify, cleanStaging) }
+                target.afterEvaluate { publishJava(this, extension, publishing, stagingDir, verify) }
             }
         }
     }
@@ -63,13 +58,16 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
         publishing: PublishingExtension,
         stagingDir: Provider<Directory>,
         verify: TaskProvider<VerifyPublication>,
-        cleanStaging: TaskProvider<Delete>,
     ) {
         project.run {
-            // Only a complete POM, on a clean directory, is staged. This is the one publication of this plugin
-            // (not e.g. the marker publications of java-gradle-plugin).
+            // Only a complete POM is staged, and into an empty directory: not next to the leftovers of an earlier
+            // version. (The directory is emptied after the verification, so a failed check keeps the last staging.)
+            // This is the one publication of this plugin, not e.g. the marker publications of java-gradle-plugin.
             tasks.withType(PublishToMavenRepository::class.java).configureEach {
-                if (name == stagingTaskName()) dependsOn(verify, cleanStaging)
+                if (name == STAGING_TASK) {
+                    dependsOn(verify)
+                    doFirst { stagingDir.get().asFile.deleteRecursively() }
+                }
             }
             extensions.getByType(JavaPluginExtension::class.java).apply {
                 withSourcesJar()
@@ -86,10 +84,6 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                             connection.set("scm:git:https://github.com/$repo.git")
                             developerConnection.set("scm:git@github.com:$repo.git")
                             url.set("https://github.com/$repo")
-                        }
-                        issueManagement {
-                            system.set("GitHub Issues")
-                            url.set("https://github.com/$repo/issues")
                         }
                     }
                     licenses {
@@ -118,20 +112,17 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
     }
 
     private fun Project.exposeStaging(stagingDir: Provider<Directory>) {
-        val publishToStaging = tasks.named(stagingTaskName())
+        val publishToStaging = tasks.named(STAGING_TASK)
         configurations.consumable(STAGING_CONFIGURATION) {
             attributes.attribute(STAGING_ATTRIBUTE, "maven-repository")
             outgoing.artifact(stagingDir) { builtBy(publishToStaging) }
         }
     }
 
-    private fun stagingTaskName() = "publish${PUBLICATION.capitalize()}PublicationTo${STAGING_REPOSITORY.capitalize()}Repository"
-
-    private fun String.capitalize() = replaceFirstChar { it.uppercase() }
-
     companion object {
         const val PUBLICATION = "maven"
         const val STAGING_REPOSITORY = "staging"
+        const val STAGING_TASK = "publishMavenPublicationToStagingRepository"
         const val STAGING_CONFIGURATION = "centralStaging"
         val STAGING_ATTRIBUTE: Attribute<String> = Attribute.of("dev.siroshun.gradle.plugins.publication", String::class.java)
     }
