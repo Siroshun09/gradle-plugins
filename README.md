@@ -6,6 +6,25 @@
 
 A repository for managing Gradle shared build logic to setup projects.
 
+## Setup
+
+Version 2 is a rewrite (see the plugins below); versions 1.x are on the `1.x` branch.
+
+- Gradle 9 running on Java 21 or later. The plugins compile for Java 21.
+- The plugins are published to Maven Central. A project (or `settings.gradle.kts`) resolves them with
+
+  ```kotlin
+  pluginManagement {
+      repositories {
+          mavenCentral()
+          gradlePluginPortal() // run-task and paperweight-userdev, which the server plugins use
+      }
+  }
+  ```
+
+- The plugins do not declare repositories for your dependencies: declare `mavenCentral()` yourself.
+- The versions of the plugins (and of the libraries you give to `paper(...)`, `tests { junit(...) }`) live in your own version catalog.
+
 ## List of plugins
 
 ### jcommon
