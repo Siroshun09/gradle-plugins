@@ -52,6 +52,16 @@ abstract class JCommonPlugin : Plugin<Project> {
 
         configureFix(target)
 
+        target.tasks.register("describe", Describe::class.java) {
+            group = "help"
+            description = "Prints what this project is: JDKs, features and the commands to use."
+            type.convention("jcommon")
+            projectName.set(target.name)
+            facts.add(plan.map { "release: ${it.release}" })
+            facts.add(plan.map { "build JDK: ${it.buildJdk}" })
+            facts.add(plan.map { "testOn: ${it.testOn.joinToString()}" })
+        }
+
         target.tasks.register("quick") {
             group = "verification"
             description = "Compiles and runs the tests on the build JDK only."
