@@ -28,6 +28,14 @@ abstract class PaperPluginExtension @Inject constructor(private val dependencies
     /** The name of the plugin jar, without `.jar`. The default is `<project>-<version>`. */
     abstract val jarName: Property<String>
 
+    /** Whether `runServer` also loads the latest LuckPerms (see [runWithLuckPerms]). */
+    abstract val luckPerms: Property<Boolean>
+
+    /** `runServer` loads the latest LuckPerms, downloaded when the task runs. */
+    fun runWithLuckPerms() {
+        luckPerms.set(true)
+    }
+
     /** Compiles against the Paper API (it is not bundled) and tests with it. */
     fun paper(api: Provider<MinimalExternalModuleDependency>) {
         useApi(api)
