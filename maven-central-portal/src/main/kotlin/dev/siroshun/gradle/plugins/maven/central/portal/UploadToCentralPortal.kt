@@ -82,8 +82,7 @@ abstract class UploadToCentralPortal : DefaultTask() {
         try {
             send(client, base, type, authorization)
         } finally {
-            // HttpClient is AutoCloseable only from Java 21; Gradle runs on 17 or later.
-            (client as Any as? AutoCloseable)?.close()
+            client.close()
         }
     }
 
