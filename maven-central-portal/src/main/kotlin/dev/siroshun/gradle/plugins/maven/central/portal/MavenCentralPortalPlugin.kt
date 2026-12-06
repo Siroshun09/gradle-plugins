@@ -69,7 +69,15 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
                             "  Possible solution: release a version without -SNAPSHOT."
                     )
                 }
-                if (release.orNull.let { it == null || it == "false" } && ci.orNull != "true") {
+                val isRelease = when (val value = release.orNull) {
+                    null -> false
+                    "", "true" -> true
+                    "false" -> false
+                    else -> throw GradleException(
+                        "Unknown value of -Prelease\n  It is \"$value\".\n  Possible solution: use -Prelease (or -Prelease=true)."
+                    )
+                }
+                if (!isRelease && ci.orNull != "true") {
                     throw GradleException(
                         "Uploading to the Central Portal needs an explicit release\n" +
                             "  This is neither a CI build nor run with -Prelease.\n" +

@@ -69,8 +69,9 @@ abstract class UploadToCentralPortal : DefaultTask() {
                     "  Possible solution: use AUTOMATIC or USER_MANAGED."
             )
         }
-        val base = baseUrl.get()
-        if (!base.startsWith("https://") && !LOCAL.containsMatchIn(base)) {
+        val base = baseUrl.get().trimEnd('/')
+        val uri = runCatching { URI.create(base) }.getOrNull()
+        if (uri == null || !(uri.scheme == "https" || (uri.scheme == "http" && uri.host in LOCAL_HOSTS))) {
             throw GradleException(
                 "The Central Portal URL is not https\n  $base would receive the credentials unencrypted.\n" +
                     "  Possible solution: use an https:// URL (or leave mavenCentralPortal.url unset)."
@@ -78,6 +79,15 @@ abstract class UploadToCentralPortal : DefaultTask() {
         }
         val authorization = "Bearer " + Base64.getEncoder().encodeToString("$user:$pass".toByteArray())
         val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build()
+        try {
+            send(client, base, type, authorization)
+        } finally {
+            // HttpClient is AutoCloseable only from Java 21; Gradle runs on 17 or later.
+            (client as Any as? AutoCloseable)?.close()
+        }
+    }
+
+    private fun send(client: HttpClient, base: String, type: String?, authorization: String) {
         val file = bundle.get().asFile.toPath()
 
         val boundary = "----bundle${UUID.randomUUID()}"
@@ -96,7 +106,15 @@ abstract class UploadToCentralPortal : DefaultTask() {
                 )
             )
             .build()
-        val response = client.send(upload, HttpResponse.BodyHandlers.ofString())
+        val response = try {
+            client.send(upload, HttpResponse.BodyHandlers.ofString())
+        } catch (e: IOException) {
+            throw GradleException(
+                "The upload to the Central Portal was interrupted (${e.message})\n" +
+                    "  Possible solution: the Portal may have received the bundle; check https://central.sonatype.com/publishing/deployments before running this again.",
+                e,
+            )
+        }
         if (response.statusCode() !in 200..299) {
             val hint = if (response.statusCode() in listOf(401, 403)) {
                 "check mavenCentralPortal.username and mavenCentralPortal.password"
@@ -125,7 +143,7 @@ abstract class UploadToCentralPortal : DefaultTask() {
                     .build()
                 val response = client.send(request, HttpResponse.BodyHandlers.ofString())
                 val code = response.statusCode()
-                if (code in 400..499) {
+                if (code in 400..499 && code != 408 && code != 429) {
                     throw GradleException(
                         "The Central Portal refused the status request for deployment $deployment (HTTP $code)\n  ${response.body().trim()}\n" +
                             "  Possible solution: check the deployment on https://central.sonatype.com/publishing/deployments."
@@ -165,7 +183,7 @@ abstract class UploadToCentralPortal : DefaultTask() {
     private companion object {
         val STATE = Regex("\"deploymentState\"\\s*:\\s*\"([A-Z_]+)\"")
         val PUBLISHING_TYPES = setOf("AUTOMATIC", "USER_MANAGED")
-        val LOCAL = Regex("^http://(127\\.0\\.0\\.1|localhost)[:/]")
+        val LOCAL_HOSTS = setOf("127.0.0.1", "localhost")
         const val MAX_CONSECUTIVE_FAILURES = 3
     }
 }

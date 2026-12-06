@@ -71,7 +71,7 @@ class PortalTest {
             $publication
             tasks.named<UploadToCentralPortal>("uploadToMavenCentralPortal") {
                 pollInterval = Duration.ofMillis(10)
-                validationTimeout = Duration.ofSeconds(5)
+                validationTimeout = Duration.ofSeconds(2)
             }
             """.trimIndent(),
         )
@@ -109,6 +109,11 @@ class PortalTest {
         }
         s.createContext("/api/v1/publisher/status") { ex ->
             val state = synchronized(remaining) { if (remaining.size > 1) remaining.removeAt(0) else remaining[0] }
+            if (state.startsWith("HTTP")) {
+                ex.sendResponseHeaders(state.removePrefix("HTTP").toInt(), -1)
+                ex.close()
+                return@createContext
+            }
             val reply = "{\"deploymentId\":\"deployment-1\",\"deploymentState\":\"$state\",\"errors\":{\"pkg\":[\"something is wrong\"]}}".toByteArray()
             ex.sendResponseHeaders(200, reply.size.toLong())
             ex.responseBody.use { it.write(reply) }
@@ -254,5 +259,63 @@ class PortalTest {
             Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease", *key.gradleArguments().toTypedArray())
         }
         assertTrue(outcome.output().contains("mavenCentralPortal.username and mavenCentralPortal.password are not set."), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `without a publishing type the Portal's default is done at VALIDATED`(version: String) {
+        val url = portal(listOf("VALIDATING", "VALIDATED"))
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.run(singleModule(), version, BuildMode.PLAIN, "uploadToMavenCentralPortal", *upload(url).filterNot { it.contains("publishingType") }.toTypedArray(), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("Deployment deployment-1: VALIDATED"), outcome.output())
+        assertEquals(listOf("upload null Bearer ${java.util.Base64.getEncoder().encodeToString("user:secret".toByteArray())} bundle=true"), requests.toList())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a transient answer while waiting does not fail an accepted upload`(version: String) {
+        val url = portal(listOf("HTTP503", "HTTP429", "VALIDATING", "PUBLISHED"))
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.run(singleModule(), version, BuildMode.PLAIN, "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("Deployment deployment-1: PUBLISHED"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a status request the Portal refuses fails at once with its answer`(version: String) {
+        val url = portal(listOf("HTTP404"))
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("refused the status request for deployment deployment-1 (HTTP 404)"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a deployment that never finishes validating ends with where to look`(version: String) {
+        val url = portal(listOf("VALIDATING"))
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("Deployment deployment-1 is still VALIDATING"), outcome.output())
+        assertTrue(outcome.output().contains("the upload was accepted"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a URL whose host is not local is refused even with a local looking user name`(version: String) {
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://localhost:1@evil.example"), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("The Central Portal URL is not https"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `an unknown -Prelease value is not taken as a release`(version: String) {
+        val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease=0")
+        assertTrue(outcome.output().contains("Unknown value of -Prelease"), outcome.output())
     }
 }

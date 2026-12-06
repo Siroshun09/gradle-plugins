@@ -60,12 +60,20 @@ abstract class VerifyCentralBundle : DefaultTask() {
             listOf("$base.pom", "$base.jar", "$base-sources.jar", "$base-javadoc.jar").forEach { name ->
                 if (!File(dir, name).exists()) {
                     add("${rel(root, dir)}/$name is missing.\n  Possible solution: Maven Central requires the jar, the sources jar, the javadoc jar and the POM; publish through maven-publication.")
-                } else if (!File(dir, "$name.asc").exists()) {
-                    add("${rel(root, dir)}/$name is not signed.\n  Possible solution: set signing.gnupg.keyName (and the other signing.gnupg.* properties) so that maven-publication signs.")
+                }
+            }
+            // Every file that is not a signature or a checksum must be signed (also e.g. the .module metadata).
+            dir.listFiles().orEmpty().filter { it.isFile && it.extension !in UNSIGNED_EXTENSIONS }.sortedBy { it.name }.forEach { file ->
+                if (!File(dir, file.name + ".asc").exists()) {
+                    add("${rel(root, dir)}/${file.name} is not signed.\n  Possible solution: set signing.gnupg.keyName (and the other signing.gnupg.* properties) so that maven-publication signs.")
                 }
             }
         }
     }
 
     private fun rel(root: File, file: File) = file.relativeTo(root).path
+
+    private companion object {
+        val UNSIGNED_EXTENSIONS = setOf("asc", "md5", "sha1", "sha256", "sha512")
+    }
 }
