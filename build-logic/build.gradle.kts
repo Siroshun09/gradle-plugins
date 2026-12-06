@@ -16,7 +16,6 @@
 
 plugins {
     `kotlin-dsl`
-    kotlin("jvm") version embeddedKotlinVersion
 }
 
 repositories {
@@ -33,33 +32,6 @@ dependencies {
     implementation("com.gradle.plugin-publish:com.gradle.plugin-publish.gradle.plugin:2.2.1")
 }
 
-val javaVersion = JavaVersion.VERSION_21
-val charset = Charsets.UTF_8
-
-java {
-    sourceCompatibility = javaVersion
-    targetCompatibility = javaVersion
-}
-
 kotlin {
-    jvmToolchain {
-        languageVersion.set(JavaLanguageVersion.of(javaVersion.majorVersion))
-    }
-}
-
-tasks {
-    compileJava {
-        options.encoding = charset.name()
-        options.release.set(javaVersion.ordinal + 1)
-    }
-
-    processResources {
-        filteringCharset = charset.name()
-    }
-
-    compileKotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(javaVersion.majorVersion))
-        }
-    }
+    jvmToolchain(21)
 }

@@ -24,14 +24,6 @@ class PublicationTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            versions().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     private fun project(publication: String, version: String = "1.2.3"): SampleProject = SampleProject(dir)
         .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
@@ -61,7 +53,7 @@ class PublicationTest {
     private fun staged(version: String = "1.2.3"): Path = dir.resolve("build/publication/staging/com/example/sample/$version")
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `publishing writes the artifacts Maven Central expects`(version: String, mode: BuildMode) {
         Builds.run(project(complete), version, mode, "-q", "publishAllPublicationsToStagingRepository")
 
@@ -83,7 +75,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the staging directory holds only the publication being made`(version: String) {
         val old = staged("1.2.2").also { Files.createDirectories(it) }
         Files.writeString(old.resolve("leftover.txt"), "x")
@@ -95,7 +87,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `an incomplete POM fails check and says how to fix each problem`(version: String) {
         val outcome = Builds.runAndFail(project(""), version, BuildMode.PLAIN, "-q", "check")
         val output = outcome.output()
@@ -110,7 +102,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `publishing to staging needs a complete POM and stages nothing otherwise`(version: String) {
         val outcome = Builds.runAndFail(project(""), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
         assertTrue(outcome.output().contains("Invalid publication"), outcome.output())
@@ -118,7 +110,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a blank description and a repository that is not owner-name are rejected`(version: String) {
         val publication = "publication { description = \" \"; github(\"Siroshun09\"); apache2(); developer(\"x\") }"
         val output = Builds.runAndFail(project(publication), version, BuildMode.PLAIN, "-q", "verifyPublication").output()
@@ -127,7 +119,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a project without the java plugin is left alone`(version: String) {
         val project = SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"root\"\n")
@@ -136,7 +128,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a developer can have a name different from the id`(version: String) {
         val publication = complete.replace("developer(\"someone\")", "developer(\"someone\", \"Some One\")")
         Builds.run(project(publication), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
@@ -145,7 +137,7 @@ class PublicationTest {
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `a configured key signs every artifact with a signature that verifies`(version: String, mode: BuildMode) {
         ThrowawayGpgKey.create().use { key ->
             Builds.run(
@@ -164,7 +156,7 @@ class PublicationTest {
     // The contract the Central bundle relies on: another project can ask for the staging directory and gets
     // it after the publish task has run.
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `another project can collect the staging directory through centralStaging`(version: String, mode: BuildMode) {
         val project = SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"root\"\ninclude(\"sample\")\n")

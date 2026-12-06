@@ -22,10 +22,6 @@ class RealBuildTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-    }
 
     private val junitVersion = requireNotNull(System.getProperty("testkit.junitVersion")) {
         "testkit.junitVersion is set by the settings module's test task; run these tests through Gradle"
@@ -49,7 +45,7 @@ class RealBuildTest {
         .file("src/test/java/SampleTest.java", testBody)
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a failing assertion shows its location and the expected and actual values`(version: String) {
         val project = project(
             """
@@ -70,7 +66,7 @@ class RealBuildTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a compile error stays within the output budget`(version: String) {
         val project = project("class SampleTest { int x = \"not an int\"; }\n")
         val outcome = Builds.runAndFail(project, version, BuildMode.ISOLATED_PROJECTS, "-q", "test")
@@ -81,7 +77,7 @@ class RealBuildTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `passing tests give one line`(version: String) {
         val project = project(
             """

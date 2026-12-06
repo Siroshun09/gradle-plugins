@@ -10,7 +10,3 @@ gradlePlugin {
         "Siro's Gradle shared build logic, for publishing artifacts to the Maven repository."
     )
 }
-
-kotlin {
-    jvmToolchain(21)
-}

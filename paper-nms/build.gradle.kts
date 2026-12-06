@@ -20,9 +20,7 @@ plugins {
 }
 
 gradlePlugin {
-    setupPlugin(project.group, "paper-nms", "Siro's Gradle shared build logic, for using the server's internals (NMS) in a Paper plugin.") {
-        implementationClass = "dev.siroshun.gradle.plugins.paper.nms.PaperNmsPlugin"
-    }
+    setupPlugin(project.group, "paper-nms", "Siro's Gradle shared build logic, for using the server's internals (NMS) in a Paper plugin.")
 }
 
 repositories {
@@ -38,8 +36,4 @@ repositories {
 dependencies {
     api(projects.gradlePluginsPaperPlugin)
     implementation(libs.paperweight.userdev)
-}
-
-kotlin {
-    jvmToolchain(21)
 }

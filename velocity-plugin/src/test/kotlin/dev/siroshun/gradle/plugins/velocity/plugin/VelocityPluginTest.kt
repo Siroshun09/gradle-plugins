@@ -20,14 +20,6 @@ class VelocityPluginTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     private fun plugin(): SampleProject {
         val repo = dir.resolve("stub-repo")
@@ -53,7 +45,7 @@ class VelocityPluginTest {
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `the plugin jar has the descriptor filled in and the dependencies, but not Velocity`(version: String, mode: BuildMode) {
         Builds.run(plugin(), version, mode, "-q", "build")
         ZipFile(dir.resolve("build/libs/sample-1.2.3.jar").toFile()).use { zip ->
@@ -65,7 +57,7 @@ class VelocityPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the jar name can be set and a missing descriptor is reported`(version: String) {
         val project = plugin().file(
             "build.gradle.kts",

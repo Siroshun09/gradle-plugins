@@ -80,7 +80,7 @@ v1's `mavenCentralPortal { }` (`stagingDirectory`, `bundledZipFile`, `publishSna
 
 ### paper-plugin
 
-Plugin for a Paper / Folia plugin (v2; replaces `bundler`): `jcommon` with `jdk.release` defaulting to 25, the Paper API, the descriptor and a jar that bundles the `implementation` dependencies.
+Plugin for a Paper / Folia plugin (v2): `jcommon` with `jdk.release` defaulting to 25, the Paper API, the descriptor and a jar that bundles the `implementation` dependencies.
 
 ```kotlin
 plugins { id("dev.siroshun.gradle.plugins.paper-plugin") }

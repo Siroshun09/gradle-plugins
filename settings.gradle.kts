@@ -30,7 +30,6 @@ rootProject.name = "gradle-plugins"
 include("testkit") // internal test support for the plugins; not published
 
 sequenceOf(
-    "bundler",
     "java-lib",
     "jcommon",
     "maven-central-portal",

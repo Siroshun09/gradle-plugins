@@ -18,14 +18,6 @@ class JdkTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     private fun project(jdkBlock: String, extraBuildScript: String = ""): SampleProject = SampleProject(dir)
         .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
@@ -47,14 +39,14 @@ class JdkTest {
         )
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `release is applied to javac and the build JDK is the highest testOn`(version: String, mode: BuildMode) {
         val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, mode, "-q", "show")
         assertEquals(listOf("release=21 buildJdk=25 extra=[testOn21] published=21"), outcome.lines())
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `check runs the extra JDKs and quick does not`(version: String) {
         val project = project("jdk { release = 21; testOn(21, 25) }")
         val check = Builds.run(project, version, BuildMode.PLAIN, "check", "--dry-run").output()
@@ -64,14 +56,14 @@ class JdkTest {
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `without testOn there are no extra test tasks`(version: String, mode: BuildMode) {
         val outcome = Builds.run(project("jdk { release = 21 }"), version, mode, "-q", "show")
         assertEquals(listOf("release=21 buildJdk=21 extra=[] published=21"), outcome.lines())
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `describe prints the JDKs`(version: String) {
         val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, BuildMode.PLAIN, "-q", "describe")
         val text = outcome.output()
@@ -80,7 +72,7 @@ class JdkTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a missing release fails with the fix`(version: String) {
         val outcome = Builds.runAndFail(project(""), version, BuildMode.PLAIN, "-q", "show")
         assertTrue(outcome.output().contains("release is not set."), outcome.output())
@@ -89,7 +81,7 @@ class JdkTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `testOn below release fails with the fix`(version: String) {
         val outcome = Builds.runAndFail(project("jdk { release = 21; testOn(17, 25) }"), version, BuildMode.PLAIN, "-q", "show")
         assertTrue(outcome.output().contains("testOn(17) is below release(21)."), outcome.output())
@@ -98,7 +90,7 @@ class JdkTest {
 
     // Needs network access (downloads JUnit). Runs on the JVM of this test, which is the build JDK of the sample.
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `quick runs the tests with JUnit Platform on the build JDK`(version: String) {
         val junit = requireNotNull(System.getProperty("testkit.junitVersion"))
         val project = project(

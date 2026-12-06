@@ -20,15 +20,9 @@ plugins {
 }
 
 gradlePlugin {
-    setupPlugin(project.group, "velocity-plugin", "Siro's Gradle shared build logic, for a Velocity plugin.") {
-        implementationClass = "dev.siroshun.gradle.plugins.velocity.plugin.VelocityPluginPlugin"
-    }
+    setupPlugin(project.group, "velocity-plugin", "Siro's Gradle shared build logic, for a Velocity plugin.")
 }
 
 dependencies {
     api(projects.gradlePluginsPluginJar)
-}
-
-kotlin {
-    jvmToolchain(21)
 }

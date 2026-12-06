@@ -30,16 +30,4 @@ dependencies {
     api(gradleTestKit())
     api(platform(libs.junit.bom))
     api(libs.junit.jupiter)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-tasks.test {
-    useJUnitPlatform()
-    testLogging {
-        events("failed", "skipped")
-        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-    }
-    // Gradle versions the sample projects run on (comma separated). Defaults to the version running this build (the wrapper,
-    // updated by Renovate); add the oldest supported one with -Ptestkit.gradleVersions=9.0.0,<current>.
-    systemProperty("testkit.gradleVersions", providers.gradleProperty("testkit.gradleVersions").getOrElse(gradle.gradleVersion))
 }

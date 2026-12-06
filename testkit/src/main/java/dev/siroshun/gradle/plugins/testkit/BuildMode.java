@@ -16,6 +16,14 @@ public enum BuildMode {
         this.arguments = arguments;
     }
 
+    /**
+     * The modes the tests run in. Isolated Projects includes the configuration cache, so the plain configuration-cache
+     * mode is only for tests of cache reuse.
+     */
+    public static List<BuildMode> defaults() {
+        return List.of(PLAIN, ISOLATED_PROJECTS);
+    }
+
     List<String> arguments() {
         return arguments;
     }

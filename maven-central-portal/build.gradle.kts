@@ -15,7 +15,3 @@ dependencies {
     // The staging contract (the attribute of centralStaging) is defined there.
     implementation(projects.gradlePluginsMavenPublication)
 }
-
-kotlin {
-    jvmToolchain(21)
-}

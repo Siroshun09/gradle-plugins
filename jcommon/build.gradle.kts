@@ -16,7 +16,3 @@ dependencies {
 tasks.test {
     systemProperty("testkit.junitVersion", libs.versions.junit.get())
 }
-
-kotlin {
-    jvmToolchain(21)
-}

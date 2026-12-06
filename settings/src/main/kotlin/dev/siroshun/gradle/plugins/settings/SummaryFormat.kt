@@ -1,7 +1,7 @@
 package dev.siroshun.gradle.plugins.settings
 
 /** Renders the end-of-build summary for people and agents. */
-object SummaryFormat {
+internal object SummaryFormat {
 
     const val MAX_FAILURES = 10
 
