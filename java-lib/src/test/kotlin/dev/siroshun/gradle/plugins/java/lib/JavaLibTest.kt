@@ -5,7 +5,6 @@ import dev.siroshun.gradle.plugins.testkit.Builds
 import dev.siroshun.gradle.plugins.testkit.GradleVersions
 import dev.siroshun.gradle.plugins.testkit.SampleProject
 import java.nio.file.Path
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -32,12 +31,22 @@ class JavaLibTest {
         return SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
             .file(
+                "gradle/libs.versions.toml",
+                """
+                [versions]
+                junit = "$junit"
+
+                [libraries]
+                junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+                """.trimIndent() + "\n",
+            )
+            .file(
                 "build.gradle.kts",
                 """
                 plugins { id("dev.siroshun.gradle.plugins.java-lib") }
                 jdk { release = ${Runtime.version().feature()} }
                 repositories { mavenCentral() }
-                tests { junit("org.junit:junit-bom:$junit") }
+                tests { junit(libs.junit.bom) }
                 dependencies { compileOnlyApi("org.jetbrains:annotations:26.1.0") }
                 """.trimIndent(),
             )
@@ -67,8 +76,35 @@ class JavaLibTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
-    fun `api and compileOnlyApi are available`(version: String) {
-        val outcome = Builds.run(library(), version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "compileOnlyApi")
-        assertEquals(true, outcome.output().contains("org.jetbrains:annotations:26.1.0"), outcome.output())
+    fun `compileOnlyApi is exposed to consumers`(version: String) {
+        val project = library().file(
+            "build.gradle.kts",
+            dir.resolve("build.gradle.kts").toFile().readText() + """
+
+            tasks.register("exposed") {
+                val names = configurations.apiElements.map { c -> c.allDependencies.map { it.name } }
+                doLast { println("exposed=" + names.get()) }
+            }
+            """.trimIndent(),
+        )
+        val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "exposed")
+        assertTrue(outcome.output().contains("exposed=[annotations]"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `junit accepts a notation too`(version: String) {
+        val junit = requireNonNull(System.getProperty("testkit.junitVersion"))
+        val project = library().file(
+            "build.gradle.kts",
+            """
+            plugins { id("dev.siroshun.gradle.plugins.java-lib") }
+            jdk { release = ${Runtime.version().feature()} }
+            repositories { mavenCentral() }
+            tests { junit("org.junit:junit-bom:$junit") }
+            """.trimIndent(),
+        )
+        val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "testRuntimeClasspath")
+        assertTrue(outcome.output().contains("org.junit.platform:junit-platform-launcher"), outcome.output())
     }
 }

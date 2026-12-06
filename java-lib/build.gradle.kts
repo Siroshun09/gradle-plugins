@@ -20,13 +20,13 @@ plugins {
 }
 
 gradlePlugin {
-    setupPlugin(project.group, "java-lib", "Siro's Gradle shared build logic, for a Java library that is published.") {
+    setupPlugin(project.group, "java-lib", "Siro's Gradle shared build logic, for a Java library.") {
         implementationClass = "dev.siroshun.gradle.plugins.java.lib.JavaLibPlugin"
     }
 }
 
 dependencies {
-    api(project(":gradle-plugins-jcommon"))
+    api(projects.gradlePluginsJcommon)
 }
 
 tasks.test {
