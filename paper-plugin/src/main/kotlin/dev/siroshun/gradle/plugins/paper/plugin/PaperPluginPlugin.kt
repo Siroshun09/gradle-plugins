@@ -10,7 +10,7 @@ import xyz.jpenilla.runpaper.task.RunServer
  * A Paper / Folia plugin: `jcommon`, the Paper API, the descriptor with the project version in it, and a jar that
  * bundles the `implementation` dependencies.
  *
- * `run-paper` is applied here, and `paperweight-userdev` when the project asks for the server's internals.
+ * `run-paper` is applied here; the server's internals (NMS) are the `paper-nms` plugin.
  */
 abstract class PaperPluginPlugin : Plugin<Project> {
 

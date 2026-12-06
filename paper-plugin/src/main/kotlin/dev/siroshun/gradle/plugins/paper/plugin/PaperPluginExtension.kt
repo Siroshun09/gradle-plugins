@@ -1,9 +1,6 @@
 package dev.siroshun.gradle.plugins.paper.plugin
 
 import javax.inject.Inject
-import io.papermc.paperweight.userdev.PaperweightUser
-import io.papermc.paperweight.userdev.PaperweightUserDependenciesExtension
-import io.papermc.paperweight.userdev.PaperweightUserExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
@@ -22,10 +19,14 @@ import org.gradle.api.provider.Provider
  */
 abstract class PaperPluginExtension @Inject constructor(private val project: Project) {
 
-    private var internalsCall: String? = null
+    private var givenPaperVersion: Provider<String>? = null
 
-    /** The version of the Paper API given to [paper]. */
-    private var paperVersion: Provider<String>? = null
+    /** The version of the Paper API given to [paper]; reading it before `paper(...)` is an error. */
+    val paperVersion: Provider<String> = project.provider {
+        givenPaperVersion?.get() ?: throw GradleException(
+            "Invalid paperPlugin settings\n  The Paper version is not set.\n  Possible solution: call paper(...) in paperPlugin { }."
+        )
+    }
 
     /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
     abstract val minecraftVersion: Property<String>
@@ -63,47 +64,8 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
         setVersion(project.provider { version })
     }
 
-    /**
-     * Uses the server's internals (NMS) in the plugin, through paperweight-userdev's dev bundle of the Paper version.
-     * Call it after [paper]. paperweight is applied here: do not apply it yourself.
-     */
-    fun internals() {
-        applyPaperweight("internals()")
-    }
-
-    /** Uses the server's internals in the tests only; the plugin itself is compiled against the Paper API alone. */
-    fun internalsInTests() {
-        if (applyPaperweight("internalsInTests()")) {
-            project.extensions.getByType(PaperweightUserExtension::class.java)
-                .addServerDependencyTo.set(setOf(project.configurations.getByName("testImplementation")))
-        }
-    }
-
-    /** @return false when [call] was already made */
-    private fun applyPaperweight(call: String): Boolean {
-        if (internalsCall == call) {
-            return false
-        }
-        if (internalsCall != null) {
-            throw GradleException(
-                "Conflicting paperPlugin settings\n  $call and $internalsCall were both called.\n" +
-                    "  Possible solution: call only one of internals() and internalsInTests()."
-            )
-        }
-        val version = paperVersion
-        if (version == null) {
-            throw GradleException(
-                "Invalid paperPlugin settings\n  $call needs the Paper version.\n  Possible solution: call paper(...) before $call."
-            )
-        }
-        internalsCall = call
-        project.plugins.apply(PaperweightUser::class.java)
-        project.dependencies.extensions.getByType(PaperweightUserDependenciesExtension::class.java).paperDevBundle(version)
-        return true
-    }
-
     private fun setVersion(version: Provider<String>) {
-        paperVersion = version
+        givenPaperVersion = version
         minecraftVersion.set(version.map { MinecraftVersion.of(it) })
     }
 

@@ -28,17 +28,13 @@ gradlePlugin {
 repositories {
     // run-task is published to the Gradle Plugin Portal only.
     gradlePluginPortal {
-        content {
-            includeGroup("xyz.jpenilla")
-            includeGroupAndSubgroups("io.papermc.paperweight")
-        }
+        content { includeGroup("xyz.jpenilla") }
     }
 }
 
 dependencies {
     api(projects.gradlePluginsPluginJar)
     implementation(libs.run.task)
-    implementation(libs.paperweight.userdev)
 }
 
 kotlin {

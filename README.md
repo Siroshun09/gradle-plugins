@@ -87,18 +87,28 @@ plugins { id("dev.siroshun.gradle.plugins.paper-plugin") }
 paperPlugin {
     paper(libs.paper)               // compileOnly and test dependency; the Minecraft version is derived from it
     runWithLuckPerms()              // runServer also loads the latest LuckPerms
-    // internals()                  // the server's internals (NMS) in the plugin, with paperweight-userdev
-    // internalsInTests()           // ... in the tests only
     // paperDescriptor()            // use paper-plugin.yml instead of plugin.yml
     // jarName = "NoPhantom-${project.version}"
 }
 ```
 
-`run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API. `internals()` / `internalsInTests()` apply `paperweight-userdev` (do not apply it yourself either); run-paper then resolves the dev bundle at configuration time, so even `help` downloads it the first time.
+`run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API.
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
 - The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories.
 - `jdk.release` defaults to 25 (what Paper's current API needs); set it for an older Paper API that runs on Java 21.
+
+### paper-nms
+
+Plugin for a Paper plugin that uses the server's internals (NMS): `paper-plugin` plus `paperweight-userdev` with the dev bundle of the Paper version given to `paper(...)` (do not apply paperweight yourself).
+
+```kotlin
+plugins { id("dev.siroshun.gradle.plugins.paper-nms") }   // instead of paper-plugin
+paperPlugin { paper(libs.paper) }
+// paperNms { inTestsOnly() }   // the server's internals in the tests only
+```
+
+paperweight is applied after the build script is evaluated, and run-paper then resolves the dev bundle at configuration time, so even `help` downloads it the first time.
 
 ### velocity-plugin
 
