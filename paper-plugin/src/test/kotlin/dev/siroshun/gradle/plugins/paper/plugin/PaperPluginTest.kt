@@ -24,12 +24,16 @@ class PaperPluginTest {
     lateinit var dir: Path
 
 
+    private fun catalog(version: String = "version = \"26.3.build.0-test\"") =
+        "[libraries]\npaper = { module = \"io.papermc.paper:paper-api\"${if (version.isEmpty()) "" else ", $version"} }\n"
+
     private fun plugin(descriptor: String = "name: Sample\nversion: \${projectVersion}\napi-version: \"\${minecraftVersion}\"\n", block: String = ""): SampleProject {
         val repo = dir.resolve("stub-repo")
         StubRepository.add(repo, "io.papermc.paper", "paper-api", "26.3.build.0-test", "org/bukkit/PaperMarker.txt")
         StubRepository.add(repo, "org.example", "lib", "1.0", "org/example/LibMarker.txt")
         return SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
+            .file("gradle/libs.versions.toml", catalog())
             .file(
                 "build.gradle.kts",
                 """
@@ -40,7 +44,7 @@ class PaperPluginTest {
                     maven(uri("${repo.toUri()}"))
                     mavenCentral()
                 }
-                paperPlugin { paper("io.papermc.paper:paper-api:26.3.build.0-test") }
+                paperPlugin { paper(libs.paper) }
                 dependencies { implementation("org.example:lib:1.0") }
                 """.trimIndent() + "\n" + block,
             )
@@ -124,9 +128,17 @@ class PaperPluginTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a Paper API without a version is refused`(version: String) {
-        val project = plugin(block = "paperPlugin { paper(\"io.papermc.paper:paper-api\") }")
+        val project = plugin().file("gradle/libs.versions.toml", catalog(""))
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "processResources")
         assertTrue("has no fixed version" in outcome.output(), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a strict version of the catalog gives the Minecraft version too`(version: String) {
+        val project = plugin().file("gradle/libs.versions.toml", catalog("version.strictly = \"26.3.build.0-test\""))
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "processResources")
+        assertTrue(Files.readString(dir.resolve("build/resources/main/plugin.yml")).contains("api-version: \"26.3\""))
     }
 
     @ParameterizedTest(name = "{0}")

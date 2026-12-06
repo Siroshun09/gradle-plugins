@@ -21,9 +21,13 @@ class PaperNmsTest {
     lateinit var dir: Path
 
 
-    private fun plugin(block: String, paper: String = "paperPlugin { paper(\"io.papermc.paper:paper-api:26.3.build.273-stable\") }"): SampleProject =
+    private fun plugin(block: String, paper: String = "paperPlugin { paper(libs.paper) }"): SampleProject =
         SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
+            .file(
+                "gradle/libs.versions.toml",
+                "[libraries]\npaper = { module = \"io.papermc.paper:paper-api\", version = \"26.3.build.273-stable\" }\n",
+            )
             .file(
                 "build.gradle.kts",
                 """

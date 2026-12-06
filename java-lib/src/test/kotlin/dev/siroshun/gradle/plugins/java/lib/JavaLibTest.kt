@@ -93,23 +93,6 @@ class JavaLibTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
-    fun `junit accepts a notation too`(version: String) {
-        val junit = junitVersion()
-        val project = library().file(
-            "build.gradle.kts",
-            """
-            plugins { id("dev.siroshun.gradle.plugins.java-lib") }
-            jdk { release = ${Runtime.version().feature()} }
-            repositories { mavenCentral() }
-            tests { junit("org.junit:junit-bom:$junit") }
-            """.trimIndent(),
-        )
-        val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "testRuntimeClasspath")
-        assertTrue(outcome.output().contains("org.junit.platform:junit-platform-launcher"), outcome.output())
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `check fails when the publication is not described`(version: String) {
         val project = library().file(
             "build.gradle.kts",

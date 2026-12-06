@@ -28,6 +28,10 @@ class VelocityPluginTest {
         return SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
             .file(
+                "gradle/libs.versions.toml",
+                "[libraries]\nvelocity-api = { module = \"com.velocitypowered:velocity-api\", version = \"0.0-test\" }\n",
+            )
+            .file(
                 "build.gradle.kts",
                 """
                 plugins { id("dev.siroshun.gradle.plugins.velocity-plugin") }
@@ -37,7 +41,7 @@ class VelocityPluginTest {
                     maven(uri("${repo.toUri()}"))
                     mavenCentral()
                 }
-                velocityPlugin { velocity("com.velocitypowered:velocity-api:0.0-test") }
+                velocityPlugin { velocity(libs.velocity.api) }
                 dependencies { implementation("org.example:lib:1.0") }
                 """.trimIndent(),
             )
