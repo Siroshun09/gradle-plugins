@@ -5,6 +5,8 @@ import dev.siroshun.gradle.plugins.testkit.Builds
 import dev.siroshun.gradle.plugins.testkit.GradleVersions
 import dev.siroshun.gradle.plugins.testkit.SampleProject
 import dev.siroshun.gradle.plugins.testkit.StubRepository
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipFile
@@ -133,5 +135,74 @@ class PaperPluginTest {
         val project = plugin(block = "paperPlugin { paper(\"io.papermc.paper:paper-api\") }")
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "processResources")
         assertTrue("has no fixed version" in outcome.output(), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `runServer takes the Minecraft version from Paper`(version: String) {
+        val project = plugin(
+            block = "tasks.register(\"show\") { val v = tasks.named<xyz.jpenilla.runpaper.task.RunServer>(\"runServer\").flatMap { it.version }; doLast { println(\"version=\" + v.get()) } }",
+        )
+        assertTrue("version=26.3" in Builds.run(project, version, BuildMode.PLAIN, "-q", "show").output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `LuckPerms is downloaded for runServer only when asked`(version: String) {
+        val without = Builds.run(plugin(), version, BuildMode.PLAIN, "runServer", "--dry-run").output()
+        assertTrue(":downloadLuckPerms" !in without, without)
+        val with = Builds.run(plugin(block = "paperPlugin { runWithLuckPerms() }"), version, BuildMode.PLAIN, "runServer", "--dry-run").output()
+        assertTrue(":downloadLuckPerms" in with, with)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `the latest LuckPerms is downloaded once per version and kept when offline`(version: String) {
+        var jarContent = "v1"
+        var metadataOk = true
+        var jarOk = true
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/metadata") { exchange ->
+            if (!metadataOk) {
+                exchange.sendResponseHeaders(503, -1)
+            } else {
+                val body = "{\"downloads\":{\"bukkit\":\"http:\\/\\/127.0.0.1:${server.address.port}\\/LuckPerms-Bukkit-$jarContent.jar\"}}".toByteArray()
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+        }
+        server.createContext("/") { exchange ->
+            if (!jarOk) {
+                exchange.sendResponseHeaders(503, -1)
+                return@createContext
+            }
+            val body = exchange.requestURI.path.toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val project = plugin(
+                block = "tasks.named<dev.siroshun.gradle.plugins.paper.plugin.DownloadLuckPerms>(\"downloadLuckPerms\") { metadataUrl.set(\"http://127.0.0.1:${server.address.port}/metadata\") }",
+            )
+            val jar = dir.resolve("build/run-plugins/LuckPerms.jar")
+            Builds.run(project, version, BuildMode.PLAIN, "-q", "downloadLuckPerms")
+            assertEquals("/LuckPerms-Bukkit-v1.jar", Files.readString(jar))
+            jarContent = "v2"
+            Builds.run(project, version, BuildMode.PLAIN, "-q", "downloadLuckPerms")
+            assertEquals("/LuckPerms-Bukkit-v2.jar", Files.readString(jar))
+            jarOk = false
+            jarContent = "v3"
+            Builds.run(project, version, BuildMode.PLAIN, "downloadLuckPerms")
+            assertEquals("/LuckPerms-Bukkit-v2.jar", Files.readString(jar))
+            metadataOk = false
+            Builds.run(project, version, BuildMode.PLAIN, "downloadLuckPerms")
+            assertEquals("/LuckPerms-Bukkit-v2.jar", Files.readString(jar))
+            Files.delete(jar)
+            val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "downloadLuckPerms")
+            assertTrue("Could not download LuckPerms" in outcome.output(), outcome.output())
+        } finally {
+            server.stop(0)
+        }
     }
 }
