@@ -32,7 +32,7 @@ class PaperPluginTest {
             GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
     }
 
-    private fun plugin(descriptor: String = "name: Sample\nversion: \${projectVersion}\napi-version: \"\${minecraftVersion}\"\n", block: String = ""): SampleProject {
+    private fun plugin(paperVersion: String = "26.3.build.0-test", descriptor: String = "name: Sample\nversion: \${projectVersion}\napi-version: \"\${minecraftVersion}\"\n", block: String = ""): SampleProject {
         val repo = dir.resolve("stub-repo")
         StubRepository.add(repo, "io.papermc.paper", "paper-api", "26.3.build.0-test", "org/bukkit/PaperMarker.txt")
         StubRepository.add(repo, "org.example", "lib", "1.0", "org/example/LibMarker.txt")
@@ -48,7 +48,7 @@ class PaperPluginTest {
                     maven(uri("${repo.toUri()}"))
                     mavenCentral()
                 }
-                paperPlugin { paper("io.papermc.paper:paper-api:26.3.build.0-test") }
+                paperPlugin { paper("io.papermc.paper:paper-api:$paperVersion") }
                 dependencies { implementation("org.example:lib:1.0") }
                 """.trimIndent() + "\n" + block,
             )
@@ -204,5 +204,29 @@ class PaperPluginTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    // paperweight resolves the dev bundle of the Paper version as soon as it is applied (run-paper asks for it), so
+    // these tests use a real Paper version: the first run downloads the dev bundle.
+    private fun serverDependencyConfigurations(version: String, call: String): String {
+        val project = plugin(
+            paperVersion = "26.3.build.273-stable",
+            block = """
+                paperPlugin { $call }
+                tasks.register("show") {
+                    val to = project.extensions.findByName("paperweight")?.let { (it as io.papermc.paperweight.userdev.PaperweightUserExtension).addServerDependencyTo.map { c -> c.map { it.name }.sorted() } }
+                    doLast { println("paperweight=" + (to?.orNull ?: "not applied")) }
+                }
+            """.trimIndent(),
+        )
+        return Builds.run(project, version, BuildMode.PLAIN, "-q", "show").lines().single { it.startsWith("paperweight=") }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `paperweight is applied only when the internals are asked for`(version: String) {
+        assertEquals("paperweight=not applied", serverDependencyConfigurations(version, ""))
+        assertTrue("compileOnly" in serverDependencyConfigurations(version, "internals()"))
+        assertEquals("paperweight=[testImplementation]", serverDependencyConfigurations(version, "internalsInTests()"))
     }
 }

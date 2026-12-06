@@ -1,7 +1,11 @@
 package dev.siroshun.gradle.plugins.paper.plugin
 
 import javax.inject.Inject
+import io.papermc.paperweight.userdev.PaperweightUser
+import io.papermc.paperweight.userdev.PaperweightUserDependenciesExtension
+import io.papermc.paperweight.userdev.PaperweightUserExtension
 import org.gradle.api.GradleException
+import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.provider.Property
@@ -17,7 +21,13 @@ import org.gradle.api.provider.Provider
  * }
  * ```
  */
-abstract class PaperPluginExtension @Inject constructor(private val dependencies: DependencyHandler) {
+abstract class PaperPluginExtension @Inject constructor(
+    private val project: Project,
+    private val dependencies: DependencyHandler,
+) {
+
+    /** The version of the Paper API given to [paper]. */
+    abstract val paperVersion: Property<String>
 
     /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
     abstract val minecraftVersion: Property<String>
@@ -39,6 +49,7 @@ abstract class PaperPluginExtension @Inject constructor(private val dependencies
     /** Compiles against the Paper API (it is not bundled) and tests with it. */
     fun paper(api: Provider<MinimalExternalModuleDependency>) {
         useApi(api)
+        paperVersion.set(api.map { it.versionConstraint.requiredVersion })
         minecraftVersion.set(
             api.map {
                 val constraint = it.versionConstraint
@@ -53,8 +64,29 @@ abstract class PaperPluginExtension @Inject constructor(private val dependencies
     /** Same, with a notation such as `"io.papermc.paper:paper-api:26.3.build.273-stable"`. */
     fun paper(notation: String) {
         useApi(notation)
+        paperVersion.set(notation.split(':').getOrNull(2)?.substringBefore('@') ?: "")
         val version = notation.split(':').getOrNull(2)?.substringBefore('@')
         minecraftVersion.set(MinecraftVersion.of(version?.takeIf { it.isNotEmpty() } ?: throw noVersion(notation)))
+    }
+
+    /**
+     * Uses the server's internals (NMS) in the plugin, through paperweight-userdev's dev bundle of the Paper version.
+     * paperweight is applied here: do not apply it yourself.
+     */
+    fun internals() {
+        applyPaperweight()
+    }
+
+    /** Uses the server's internals in the tests only; the plugin itself is compiled against the Paper API alone. */
+    fun internalsInTests() {
+        val paperweight = applyPaperweight()
+        paperweight.addServerDependencyTo.set(setOf(project.configurations.getByName("testImplementation")))
+    }
+
+    private fun applyPaperweight(): PaperweightUserExtension {
+        project.plugins.apply(PaperweightUser::class.java)
+        project.dependencies.extensions.getByType(PaperweightUserDependenciesExtension::class.java).paperDevBundle(paperVersion)
+        return project.extensions.getByType(PaperweightUserExtension::class.java)
     }
 
     /** `paper-plugin.yml`. */

@@ -87,12 +87,14 @@ plugins { id("dev.siroshun.gradle.plugins.paper-plugin") }
 paperPlugin {
     paper(libs.paper)               // compileOnly and test dependency; the Minecraft version is derived from it
     runWithLuckPerms()              // runServer also loads the latest LuckPerms
+    // internals()                  // the server's internals (NMS) in the plugin, with paperweight-userdev
+    // internalsInTests()           // ... in the tests only
     // paperDescriptor()            // use paper-plugin.yml instead of plugin.yml
     // jarName = "NoPhantom-${project.version}"
 }
 ```
 
-`run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API. `paperweight-userdev` is still applied by the repository.
+`run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API. `internals()` / `internalsInTests()` apply `paperweight-userdev` with the dev bundle of the Paper version (do not apply it yourself either).
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
 - The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories.
