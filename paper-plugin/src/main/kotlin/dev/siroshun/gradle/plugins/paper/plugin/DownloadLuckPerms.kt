@@ -40,22 +40,27 @@ abstract class DownloadLuckPerms : DefaultTask() {
         val target = jar.get().asFile.toPath()
         val record = target.resolveSibling("${target.fileName}.url")
         try {
-            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build().use { client ->
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build().use { client ->
                 val url = latestUrl(client)
                 if (Files.exists(target) && Files.exists(record) && Files.readString(record) == url) {
                     return
                 }
                 val partial = target.resolveSibling("${target.fileName}.part")
+                // A download that was cut off earlier must not leave its tail in this one.
+                Files.deleteIfExists(partial)
                 val response = client.send(request(url), HttpResponse.BodyHandlers.ofFile(partial))
                 if (response.statusCode() != 200) {
                     Files.deleteIfExists(partial)
-                    throw GradleException("Could not download LuckPerms\n  $url answered ${response.statusCode()}.")
+                    throw IOException("$url answered ${response.statusCode()}")
                 }
                 Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING)
                 Files.writeString(record, url)
             }
         } catch (e: IOException) {
             keepOrFail(target.toFile().exists(), e)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw GradleException("Downloading LuckPerms was interrupted", e)
         }
     }
 
@@ -78,8 +83,12 @@ abstract class DownloadLuckPerms : DefaultTask() {
     }
 
     private fun request(url: String): HttpRequest {
-        val uri = URI.create(url)
-        if (uri.scheme != "https" && uri.host != "localhost" && uri.host != "127.0.0.1") {
+        val uri = try {
+            URI.create(url)
+        } catch (e: IllegalArgumentException) {
+            throw GradleException("Invalid download URL\n  $url is not a URL.", e)
+        }
+        if (uri.scheme?.lowercase() != "https" && uri.host != "localhost" && uri.host != "127.0.0.1") {
             throw GradleException("Invalid download URL\n  $url is not https.\n  Possible solution: use an https URL.")
         }
         return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).GET().build()

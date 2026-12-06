@@ -160,6 +160,7 @@ class PaperPluginTest {
     fun `the latest LuckPerms is downloaded once per version and kept when offline`(version: String) {
         var jarContent = "v1"
         var metadataOk = true
+        var jarOk = true
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/metadata") { exchange ->
             if (!metadataOk) {
@@ -171,6 +172,10 @@ class PaperPluginTest {
             }
         }
         server.createContext("/") { exchange ->
+            if (!jarOk) {
+                exchange.sendResponseHeaders(503, -1)
+                return@createContext
+            }
             val body = exchange.requestURI.path.toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -185,6 +190,10 @@ class PaperPluginTest {
             assertEquals("/LuckPerms-Bukkit-v1.jar", Files.readString(jar))
             jarContent = "v2"
             Builds.run(project, version, BuildMode.PLAIN, "-q", "downloadLuckPerms")
+            assertEquals("/LuckPerms-Bukkit-v2.jar", Files.readString(jar))
+            jarOk = false
+            jarContent = "v3"
+            Builds.run(project, version, BuildMode.PLAIN, "downloadLuckPerms")
             assertEquals("/LuckPerms-Bukkit-v2.jar", Files.readString(jar))
             metadataOk = false
             Builds.run(project, version, BuildMode.PLAIN, "downloadLuckPerms")
