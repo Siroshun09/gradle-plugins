@@ -2,15 +2,15 @@ package dev.siroshun.gradle.plugins.paper.plugin
 
 import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
 import org.gradle.api.Plugin
+import org.gradle.api.Project
 import xyz.jpenilla.runpaper.RunPaperPlugin
 import xyz.jpenilla.runpaper.task.RunServer
-import org.gradle.api.Project
 
 /**
  * A Paper / Folia plugin: `jcommon`, the Paper API, the descriptor with the project version in it, and a jar that
  * bundles the `implementation` dependencies.
  *
- * `paperweight-userdev` and `run-paper` are applied by the repository; they are not touched here.
+ * `run-paper` is applied here; `paperweight-userdev` is applied by the repository.
  */
 abstract class PaperPluginPlugin : Plugin<Project> {
 
