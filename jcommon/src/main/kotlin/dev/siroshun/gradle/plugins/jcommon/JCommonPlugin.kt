@@ -54,7 +54,7 @@ abstract class JCommonPlugin : Plugin<Project> {
 
         target.tasks.register("describe", Describe::class.java) {
             group = "help"
-            description = "Prints what this project is: JDKs, features and the commands to use."
+            description = "Prints what this project is: its JDKs and the commands to use."
             type.convention("jcommon")
             projectName.set(target.name)
             facts.add(plan.map { "release: ${it.release}" })

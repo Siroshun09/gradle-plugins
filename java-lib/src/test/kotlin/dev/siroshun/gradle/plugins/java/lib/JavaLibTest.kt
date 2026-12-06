@@ -162,4 +162,15 @@ class JavaLibTest {
         val text = Builds.run(library(), version, BuildMode.PLAIN, "-q", "describe").output()
         assertTrue("(java-lib)" in text && "https://github.com/siroshun09/sample" in text, text)
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `describe says when the publication is not configured`(version: String) {
+        val project = library().file(
+            "build.gradle.kts",
+            "plugins { id(\"dev.siroshun.gradle.plugins.java-lib\") }\njdk { release = ${Runtime.version().feature()} }\n",
+        )
+        val text = Builds.run(project, version, BuildMode.PLAIN, "-q", "describe").output()
+        assertTrue("not configured (publication { })" in text, text)
+    }
 }
