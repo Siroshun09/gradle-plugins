@@ -12,6 +12,7 @@ import kotlin.io.path.readText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -169,6 +170,9 @@ class PublicationTest {
                 -1
             }
             // Skipped only when gpg is not installed; if it is installed, failing to make a key is a failure.
+            if (generated == -1 && System.getenv("GITHUB_ACTIONS") == "true") {
+                fail<Unit>("gpg is not installed, but the signing of the artifacts must be verified on GitHub Actions")
+            }
             assumeTrue(generated != -1, "gpg is not installed here")
             assertEquals(0, generated, "gpg could not generate a throwaway key")
 
@@ -184,8 +188,49 @@ class PublicationTest {
                 assertEquals(0, gpg(home, "--verify", signature.toString(), staged().resolve(name).toString()), "$name.asc does not verify")
             }
         } finally {
-            gpg(home, "--kill", "gpg-agent")
+            try { ProcessBuilder("gpgconf", "--homedir", home.toString(), "--kill", "gpg-agent").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor() } catch (e: java.io.IOException) { }
             home.toFile().deleteRecursively()
         }
+    }
+
+    // The contract the Central bundle relies on: another project can ask for the staging directory and gets
+    // it after the publish task has run.
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("matrix")
+    fun `another project can collect the staging directory through centralStaging`(version: String, mode: BuildMode) {
+        val project = SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"root\"\ninclude(\"sample\")\n")
+            .file(
+                "build.gradle.kts",
+                """
+                val stagingDeps = configurations.dependencyScope("stagingDeps")
+                val staging = configurations.resolvable("staging") {
+                    extendsFrom(stagingDeps.get())
+                    attributes.attribute(Attribute.of("dev.siroshun.gradle.plugins.publication", String::class.java), "maven-repository")
+                }
+                dependencies.add("stagingDeps", dependencies.project(mapOf("path" to ":sample")))
+                tasks.register("collect") {
+                    val files = staging.map { it.incoming.files }
+                    inputs.files(staging) // makes the task depend on whatever builds the staging directory
+                    doLast { files.get().forEach { println("staged=" + it.name) } }
+                }
+                """.trimIndent(),
+            )
+            .file(
+                "sample/build.gradle.kts",
+                """
+                plugins {
+                    `java-library`
+                    id("dev.siroshun.gradle.plugins.maven-publication")
+                }
+                group = "com.example"
+                version = "1.2.3"
+                $complete
+                """.trimIndent(),
+            )
+            .file("sample/src/main/java/Greeter.java", "/** Greets. */\npublic final class Greeter {\n    private Greeter() {}\n}\n")
+        val outcome = Builds.run(project, version, mode, "-q", "collect")
+        assertEquals(listOf("staged=staging"), outcome.lines())
+        assertTrue(dir.resolve("sample/build/publication/staging/com/example/sample/1.2.3/sample-1.2.3.pom").exists(), outcome.output())
     }
 }

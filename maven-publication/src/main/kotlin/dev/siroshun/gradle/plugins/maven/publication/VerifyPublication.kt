@@ -37,8 +37,11 @@ abstract class VerifyPublication : DefaultTask() {
             } else if (!OWNER_NAME.matches(repository)) {
                 add("the repository \"$repository\" is not owner/name." to "publication { github(\"owner/name\") }")
             }
-            if (licenses.get().isEmpty()) add("no license is set." to "publication { apache2() } (or mit(), gplV3(), license(name, url))")
+            val licenseCall = "publication { apache2() } (or mit(), gplV3(), license(name, url))"
+            if (licenses.get().isEmpty()) add("no license is set." to licenseCall)
+            if (licenses.get().any { it.name.isBlank() || !it.url.startsWith("http") }) add("a license has no name or no http(s) url." to licenseCall)
             if (developers.get().isEmpty()) add("no developer is set." to "publication { developer(\"name\") }")
+            if (developers.get().any { it.id.isBlank() }) add("a developer has no id." to "publication { developer(\"name\") }")
         }
         if (problems.isNotEmpty()) {
             throw GradleException(

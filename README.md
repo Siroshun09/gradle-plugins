@@ -49,6 +49,8 @@ publication {
 
 It publishes the jar with its sources and javadoc jars and a POM made from the block to `build/publication/staging` (emptied before each publish), and exposes that directory as the `centralStaging` configuration. Artifacts are signed when `signing.gnupg.keyName` is set (with `signing.gnupg.*`); otherwise they stay unsigned. `verifyPublication` (part of `check` and of every publish to staging) lists what Maven Central requires but the block does not set.
 
+Each Java subproject needs its own `publication { }` block (there is no root-level sharing). Only the `maven` publication this plugin creates is staged and verified.
+
 v1's `mavenPublication { }` (arbitrary `pom` actions, repositories) is removed. `maven-central-portal` still has the v1 behavior until it is rewritten to consume `centralStaging`.
 
 ### maven-central-portal
