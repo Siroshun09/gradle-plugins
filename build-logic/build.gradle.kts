@@ -25,8 +25,11 @@ repositories {
 }
 
 dependencies {
-    implementation("org.gradle.kotlin.embedded-kotlin:org.gradle.kotlin.embedded-kotlin.gradle.plugin:6.8.1")
-    implementation("org.gradle.kotlin.kotlin-dsl:org.gradle.kotlin.kotlin-dsl.gradle.plugin:6.8.1")
+    // Gradle expects exactly its own version of the kotlin-dsl plugin (it warns about any other), so take the version
+    // from Gradle instead of pinning it: it then follows the Gradle wrapper.
+    val kotlinDslPlugins = org.gradle.kotlin.dsl.support.expectedKotlinDslPluginsVersion
+    implementation("org.gradle.kotlin.embedded-kotlin:org.gradle.kotlin.embedded-kotlin.gradle.plugin:$kotlinDslPlugins")
+    implementation("org.gradle.kotlin.kotlin-dsl:org.gradle.kotlin.kotlin-dsl.gradle.plugin:$kotlinDslPlugins")
     implementation("com.gradle.plugin-publish:com.gradle.plugin-publish.gradle.plugin:2.2.1")
 }
 
