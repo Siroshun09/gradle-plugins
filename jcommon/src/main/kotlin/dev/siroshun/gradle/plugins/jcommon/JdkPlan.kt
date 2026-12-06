@@ -1,5 +1,7 @@
 package dev.siroshun.gradle.plugins.jcommon
 
+import org.gradle.api.GradleException
+
 /**
  * Which JDK does what (design 5.3):
  *
@@ -15,6 +17,7 @@ class JdkPlan private constructor(val release: Int, val testOn: List<Int>) {
 
     companion object {
         private const val MIN_VERSION = 8
+        private const val FIRST_RELEASE_FLAG_JDK = 9
 
         /**
          * @param testOn empty means "only on [release]"
@@ -39,7 +42,13 @@ class JdkPlan private constructor(val release: Int, val testOn: List<Int>) {
             if (below.isNotEmpty()) {
                 throw InvalidConfigurationException(
                     "testOn(${below.joinToString()}) is below release($release).",
-                    "use testOn(${(tests - below.toSet()).ifEmpty { listOf(release) }.joinToString()}) or lower release."
+                    "use testOn(${tests.filter { it >= release }.ifEmpty { listOf(release) }.joinToString()}) or lower release."
+                )
+            }
+            if (tests.max() < FIRST_RELEASE_FLAG_JDK) {
+                throw InvalidConfigurationException(
+                    "JDK ${tests.max()} would build this project, but javac supports --release only from JDK $FIRST_RELEASE_FLAG_JDK.",
+                    "add a newer JDK to testOn, e.g. testOn(${tests.joinToString()}, 21)."
                 )
             }
             return JdkPlan(release, tests)
@@ -49,4 +58,4 @@ class JdkPlan private constructor(val release: Int, val testOn: List<Int>) {
 
 /** A configuration mistake. The message says what is wrong and how to fix it. */
 class InvalidConfigurationException(problem: String, solution: String) :
-    RuntimeException("Invalid JDK configuration\n  $problem\n  Possible solution: $solution")
+    GradleException("Invalid JDK configuration\n  $problem\n  Possible solution: $solution")

@@ -12,6 +12,7 @@ abstract class JdkExtension {
     /** JDKs to run the tests on. Empty means only [release]. Use [testOn] to set. */
     abstract val testJdks: ListProperty<Int>
 
+    /** Adds JDKs to run the tests on; calls add up, they do not replace earlier ones. */
     fun testOn(vararg versions: Int) {
         testJdks.addAll(versions.toList())
     }

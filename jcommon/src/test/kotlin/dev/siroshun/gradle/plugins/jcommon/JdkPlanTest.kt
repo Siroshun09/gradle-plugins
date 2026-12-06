@@ -51,4 +51,13 @@ class JdkPlanTest {
             e.message,
         )
     }
+
+    @Test
+    fun `a build JDK without the release flag is rejected`() {
+        val e = assertThrows(InvalidConfigurationException::class.java) { JdkPlan.of(8, emptyList()) }
+        assertEquals(
+            "Invalid JDK configuration\n  JDK 8 would build this project, but javac supports --release only from JDK 9.\n  Possible solution: add a newer JDK to testOn, e.g. testOn(8, 21).",
+            e.message,
+        )
+    }
 }

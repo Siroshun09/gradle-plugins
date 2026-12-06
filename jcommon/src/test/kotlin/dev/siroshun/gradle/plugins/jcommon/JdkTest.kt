@@ -27,7 +27,7 @@ class JdkTest {
             GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
     }
 
-    private fun project(jdkBlock: String): SampleProject = SampleProject(dir)
+    private fun project(jdkBlock: String, extraBuildScript: String = ""): SampleProject = SampleProject(dir)
         .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
         .file(
             "build.gradle.kts",
@@ -38,23 +38,36 @@ class JdkTest {
                 val release = tasks.compileJava.flatMap { it.options.release }
                 val buildJdk = java.toolchain.languageVersion
                 val extra = tasks.names.filter { it.startsWith("testOn") }.sorted()
-                doLast { println("release=${'$'}{release.get()} buildJdk=${'$'}{buildJdk.get()} extra=${'$'}extra") }
+                val published = configurations.apiElements.map {
+                    it.attributes.getAttribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE)
+                }
+                doLast { println("release=${'$'}{release.get()} buildJdk=${'$'}{buildJdk.get()} extra=${'$'}extra published=${'$'}{published.get()}") }
             }
-            """.trimIndent(),
+            """.trimIndent() + "\n" + extraBuildScript,
         )
 
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("matrix")
     fun `release is applied to javac and the build JDK is the highest testOn`(version: String, mode: BuildMode) {
         val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, mode, "-q", "show")
-        assertEquals(listOf("release=21 buildJdk=25 extra=[testOn21]"), outcome.lines())
+        assertEquals(listOf("release=21 buildJdk=25 extra=[testOn21] published=21"), outcome.lines())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `check runs the extra JDKs and quick does not`(version: String) {
+        val project = project("jdk { release = 21; testOn(21, 25) }")
+        val check = Builds.run(project, version, BuildMode.PLAIN, "check", "--dry-run").output()
+        val quick = Builds.run(project, version, BuildMode.PLAIN, "quick", "--dry-run").output()
+        assertTrue(":testOn21 SKIPPED" in check && ":test SKIPPED" in check, check)
+        assertTrue(":test SKIPPED" in quick && ":testOn21" !in quick, quick)
     }
 
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("matrix")
     fun `without testOn there are no extra test tasks`(version: String, mode: BuildMode) {
         val outcome = Builds.run(project("jdk { release = 21 }"), version, mode, "-q", "show")
-        assertEquals(listOf("release=21 buildJdk=21 extra=[]"), outcome.lines())
+        assertEquals(listOf("release=21 buildJdk=21 extra=[] published=21"), outcome.lines())
     }
 
     @ParameterizedTest(name = "{0}")
@@ -79,14 +92,17 @@ class JdkTest {
     @MethodSource("versions")
     fun `quick runs the tests with JUnit Platform on the build JDK`(version: String) {
         val junit = requireNotNull(System.getProperty("testkit.junitVersion"))
-        val project = project("jdk { release = ${Runtime.version().feature()} }")
-            .file(
-                "build.gradle.kts",
-                dir.resolve("build.gradle.kts").toFile().readText() + "\n" + """
-                repositories { mavenCentral() }
-                dependencies { testImplementation(platform("org.junit:junit-bom:$junit")); testImplementation("org.junit.jupiter:junit-jupiter"); testRuntimeOnly("org.junit.platform:junit-platform-launcher") }
-                """.trimIndent(),
-            )
+        val project = project(
+            "jdk { release = ${Runtime.version().feature()} }",
+            """
+            repositories { mavenCentral() }
+            dependencies {
+                testImplementation(platform("org.junit:junit-bom:$junit"))
+                testImplementation("org.junit.jupiter:junit-jupiter")
+                testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+            }
+            """.trimIndent(),
+        )
             .file("src/test/java/SampleTest.java", "class SampleTest { @org.junit.jupiter.api.Test void t() {} }\n")
         Builds.run(project, version, BuildMode.ISOLATED_PROJECTS, "-q", "quick")
         val report = dir.resolve("build/test-results/test/TEST-SampleTest.xml").toFile().readText()

@@ -1,13 +1,14 @@
 package dev.siroshun.gradle.plugins.jcommon
 
-import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.javadoc.Javadoc
 import org.gradle.api.tasks.testing.Test
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.kotlin.dsl.getByType
@@ -27,13 +28,7 @@ abstract class JCommonPlugin : Plugin<Project> {
         target.plugins.apply(JavaPlugin::class.java)
         val jdk = target.extensions.create("jdk", JdkExtension::class.java)
 
-        val plan = target.provider {
-            try {
-                JdkPlan.of(jdk.release.orNull, jdk.testJdks.get())
-            } catch (e: InvalidConfigurationException) {
-                throw GradleException(e.message ?: "Invalid JDK configuration", e)
-            }
-        }
+        val plan = target.provider { JdkPlan.of(jdk.release.orNull, jdk.testJdks.get()) }
 
         target.extensions.getByType<JavaPluginExtension>().toolchain.languageVersion
             .set(plan.map { JavaLanguageVersion.of(it.buildJdk) })
@@ -42,31 +37,34 @@ abstract class JCommonPlugin : Plugin<Project> {
             options.encoding = "UTF-8"
         }
         target.tasks.withType<Javadoc>().configureEach { options.encoding = "UTF-8" }
+        target.tasks.withType<ProcessResources>().configureEach { filteringCharset = "UTF-8" }
         // Every test task, including the testOn<N> ones, runs JUnit Platform. Anything else a project sets on its
         // tests belongs in tasks.withType<Test> so that it applies to all of them.
-        target.tasks.withType<Test>().configureEach { useJUnitPlatform() }
+        target.tasks.withType<Test>().configureEach {
+            useJUnitPlatform()
+            // Each test task gets its own temporary directory, so that tests do not see each other's files.
+            systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
+        }
 
         target.tasks.register("quick") {
             group = "verification"
             description = "Compiles and runs the tests on the build JDK only."
-            dependsOn("classes", "testClasses", "test")
+            dependsOn("test")
         }
 
         target.afterEvaluate {
             val toolchains = extensions.getByType<JavaToolchainService>()
-            val defaultTest = tasks.named<Test>("test")
+            val testSources = extensions.getByType<SourceSetContainer>().named("test")
             plan.get().extraTestJdks.forEach { version ->
                 val testOn = tasks.register<Test>("testOn$version") {
                     group = "verification"
                     description = "Runs the tests on JDK $version."
-                    testClassesDirs = defaultTest.get().testClassesDirs
-                    classpath = defaultTest.get().classpath
+                    testClassesDirs = testSources.get().output.classesDirs
+                    classpath = testSources.get().runtimeClasspath
                     javaLauncher.set(toolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(version)) })
                 }
                 tasks.named("check") { dependsOn(testOn) }
             }
-            // Fail at configuration time on a wrong jdk { } block, not in the middle of a build.
-            plan.get()
         }
     }
 }
