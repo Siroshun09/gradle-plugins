@@ -29,7 +29,7 @@ abstract class JCommonPlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
         target.plugins.apply(JavaPlugin::class.java)
-        val jdk = target.extensions.create("jdk", JdkExtension::class.java)
+        val jdk = target.extensions.create("jdk", JdkExtension::class.java, target)
         target.extensions.create("tests", TestsExtension::class.java)
 
         val plan = target.provider { JdkPlan.of(jdk.release.orNull, jdk.testJdks.get()) }
@@ -68,20 +68,8 @@ abstract class JCommonPlugin : Plugin<Project> {
             dependsOn("test")
         }
 
-        target.afterEvaluate {
-            val toolchains = extensions.getByType<JavaToolchainService>()
-            val testSources = extensions.getByType<SourceSetContainer>().named("test")
-            plan.get().extraTestJdks.forEach { version ->
-                val testOn = tasks.register<Test>("testOn$version") {
-                    group = "verification"
-                    description = "Runs the tests on JDK $version."
-                    testClassesDirs = testSources.get().output.classesDirs
-                    classpath = testSources.get().runtimeClasspath
-                    javaLauncher.set(toolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(version)) })
-                }
-                tasks.named("check") { dependsOn(testOn) }
-            }
-        }
+        // The tasks of the JDKs other than the build JDK; the build JDK is what the default `test` runs on.
+        target.tasks.named("check") { dependsOn(plan.map { p -> p.extraTestJdks.map { "testOn$it" } }) }
     }
 
     // Nothing here changes how lines are wrapped (no full formatter), and the Spotless setup is owned by this plugin.
