@@ -27,7 +27,7 @@ class JavaLibTest {
     }
 
     private fun library(): SampleProject {
-        val junit = requireNonNull(System.getProperty("testkit.junitVersion"))
+        val junit = junitVersion()
         return SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
             .file(
@@ -65,7 +65,7 @@ class JavaLibTest {
             )
     }
 
-    private fun requireNonNull(value: String?): String = requireNotNull(value) { "run these tests through Gradle" }
+    private fun junitVersion(): String = requireNotNull(System.getProperty("testkit.junitVersion")) { "run these tests through Gradle" }
 
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("matrix")
@@ -96,7 +96,7 @@ class JavaLibTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
     fun `junit accepts a notation too`(version: String) {
-        val junit = requireNonNull(System.getProperty("testkit.junitVersion"))
+        val junit = junitVersion()
         val project = library().file(
             "build.gradle.kts",
             """
