@@ -16,6 +16,7 @@
  */
 plugins {
     id("gradle-plugins.common-conventions")
+    id("gradle-plugins.plugin-test-conventions")
 }
 
 gradlePlugin {
@@ -24,18 +25,7 @@ gradlePlugin {
     }
 }
 
-dependencies {
-    testImplementation(project(":testkit"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
 tasks.test {
-    useJUnitPlatform()
-    testLogging {
-        events("failed", "skipped")
-        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-    }
-    systemProperty("testkit.gradleVersions", providers.gradleProperty("testkit.gradleVersions").getOrElse(gradle.gradleVersion))
     systemProperty("testkit.junitVersion", libs.versions.junit.get())
 }
 
