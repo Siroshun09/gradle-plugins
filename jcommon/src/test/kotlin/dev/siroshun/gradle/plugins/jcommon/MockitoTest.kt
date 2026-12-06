@@ -69,4 +69,16 @@ class MockitoTest {
         Builds.run(project(), version, mode, "-q", "test")
         assertTrue(dir.resolve("build/test-results/test/TEST-GreeterTest.xml").toFile().readText().contains("tests=\"2\""))
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `the tasks of testOn get the agent too`(version: String) {
+        val feature = Runtime.version().feature()
+        val project = project().file(
+            "build.gradle.kts",
+            dir.resolve("build.gradle.kts").toFile().readText().replace("jdk { release = $feature }", "jdk { release = $feature; testOn($feature) }"),
+        )
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "testOn$feature")
+        assertTrue(dir.resolve("build/test-results/testOn$feature/TEST-GreeterTest.xml").toFile().readText().contains("tests=\"2\""))
+    }
 }
