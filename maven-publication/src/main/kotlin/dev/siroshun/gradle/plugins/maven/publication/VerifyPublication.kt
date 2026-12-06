@@ -1,0 +1,43 @@
+package dev.siroshun.gradle.plugins.maven.publication
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.TaskAction
+
+/** Checks that the POM has what Maven Central requires, before anything is uploaded. */
+abstract class VerifyPublication : DefaultTask() {
+
+    @get:Input
+    @get:Optional
+    abstract val projectDescription: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val githubRepository: Property<String>
+
+    @get:Input
+    abstract val licenses: ListProperty<License>
+
+    @get:Input
+    abstract val developers: ListProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val problems = buildList {
+            if (!projectDescription.isPresent) add("description is not set." to "publication { description = \"...\" }")
+            if (!githubRepository.isPresent) add("the repository is not set." to "publication { github(\"owner/name\") }")
+            if (licenses.get().isEmpty()) add("no license is set." to "publication { apache2() } (or mit(), gplV3(), license(name, url))")
+            if (developers.get().isEmpty()) add("no developer is set." to "publication { developer(\"name\") }")
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Invalid publication (Maven Central requires these in the POM)\n" +
+                    problems.joinToString("\n") { (problem, fix) -> "  $problem\n  Possible solution: use $fix" }
+            )
+        }
+    }
+}
