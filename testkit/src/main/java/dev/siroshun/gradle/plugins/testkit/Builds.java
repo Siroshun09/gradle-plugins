@@ -30,9 +30,14 @@ public final class Builds {
     private static GradleRunner runner(SampleProject project, String gradleVersion, BuildMode mode, String... arguments) {
         List<String> args = new ArrayList<>(mode.arguments());
         args.addAll(List.of(arguments));
-        return GradleRunner.create()
+        GradleRunner runner = GradleRunner.create()
             .withProjectDir(project.dir().toFile())
             .withGradleVersion(gradleVersion)
             .withArguments(args);
+        // The plugin under test is on the classpath only when this runs from a plugin module's tests.
+        if (Builds.class.getClassLoader().getResource("plugin-under-test-metadata.properties") != null) {
+            runner.withPluginClasspath();
+        }
+        return runner;
     }
 }

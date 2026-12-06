@@ -33,7 +33,8 @@ sequenceOf(
     "bundler",
     "jcommon",
     "maven-central-portal",
-    "maven-publication"
+    "maven-publication",
+    "settings"
 ).forEach {
     val projectName = "${rootProject.name}-$it"
     include(projectName)
