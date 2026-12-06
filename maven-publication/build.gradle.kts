@@ -1,5 +1,6 @@
 plugins {
     id("gradle-plugins.common-conventions")
+    id("gradle-plugins.plugin-test-conventions")
 }
 
 gradlePlugin {
@@ -8,4 +9,8 @@ gradlePlugin {
         "maven-publication",
         "Siro's Gradle shared build logic, for publishing artifacts to the Maven repository."
     )
+}
+
+kotlin {
+    jvmToolchain(21)
 }
