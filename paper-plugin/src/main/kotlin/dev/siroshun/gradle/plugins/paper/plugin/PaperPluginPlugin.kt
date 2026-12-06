@@ -15,6 +15,18 @@ abstract class PaperPluginPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("paperPlugin", PaperPluginExtension::class.java)
         extension.descriptorFile.convention("plugin.yml")
-        PluginJar.apply(target, extension.descriptorFile, extension.jarName, extension.minecraftVersion)
+        PluginJar.apply(
+            target,
+            DEFAULT_RELEASE,
+            extension.descriptorFile,
+            extension.jarName,
+            extension.minecraftVersion,
+            ", or use paperDescriptor() if you have paper-plugin.yml"
+        )
+    }
+
+    companion object {
+        /** What the current Paper API needs. */
+        const val DEFAULT_RELEASE = 25
     }
 }

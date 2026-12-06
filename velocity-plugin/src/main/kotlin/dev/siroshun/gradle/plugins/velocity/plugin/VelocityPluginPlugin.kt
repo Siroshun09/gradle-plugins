@@ -13,6 +13,11 @@ abstract class VelocityPluginPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("velocityPlugin", VelocityPluginExtension::class.java)
         val descriptor = target.objects.property(String::class.java).convention("velocity-plugin.json")
-        PluginJar.apply(target, descriptor, extension.jarName, target.objects.property(String::class.java))
+        PluginJar.apply(target, DEFAULT_RELEASE, descriptor, extension.jarName, target.objects.property(String::class.java), "")
+    }
+
+    companion object {
+        /** What Velocity's API needs. */
+        const val DEFAULT_RELEASE = 21
     }
 }

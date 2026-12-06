@@ -15,23 +15,25 @@ import org.gradle.language.jvm.tasks.ProcessResources
  */
 object PluginJar {
 
-    const val DEFAULT_RELEASE = 25
     const val PAPER_REPOSITORY = "https://repo.papermc.io/repository/maven-public/"
 
     /**
+     * @param defaultRelease `jdk.release` unless the project sets it: the Java version the platform's API needs
      * @param descriptorFile the descriptor in the resources
      * @param jarName the plugin jar, without `.jar`
      * @param minecraftVersion replaces `${minecraftVersion}` in the descriptor, when there is one
      */
     fun apply(
         target: Project,
+        defaultRelease: Int,
         descriptorFile: Property<String>,
         jarName: Property<String>,
         minecraftVersion: Property<String>,
+        descriptorHint: String,
     ) {
         target.plugins.apply(JCommonPlugin::class.java)
         target.plugins.apply(ShadowPlugin::class.java)
-        target.extensions.getByType(JdkExtension::class.java).release.convention(DEFAULT_RELEASE)
+        target.extensions.getByType(JdkExtension::class.java).release.convention(defaultRelease)
         jarName.convention(target.provider { "${target.name}-${target.version}" })
         target.repositories.maven { setUrl(PAPER_REPOSITORY) }
 
@@ -58,6 +60,7 @@ object PluginJar {
             group = "verification"
             description = "Checks that the plugin descriptor is in the resources."
             descriptorName.set(descriptorFile)
+            hint.set(descriptorHint)
             dependsOn(resources)
             resourcesDirectory.set(target.layout.dir(resources.map { it.destinationDir }))
         }

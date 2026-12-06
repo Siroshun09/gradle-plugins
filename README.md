@@ -101,7 +101,7 @@ tasks.runServer { minecraftVersion(paperPlugin.minecraftVersion.get()) }
 
 ### velocity-plugin
 
-Plugin for a Velocity plugin (v2): like `paper-plugin`, with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced).
+Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 21), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced).
 
 ```kotlin
 plugins { id("dev.siroshun.gradle.plugins.velocity-plugin") }

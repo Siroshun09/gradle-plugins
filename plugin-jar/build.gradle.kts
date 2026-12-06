@@ -20,7 +20,7 @@ plugins {
 
 dependencies {
     api(projects.gradlePluginsJcommon)
-    api(libs.shadow)
+    implementation(libs.shadow)
 }
 
 kotlin {

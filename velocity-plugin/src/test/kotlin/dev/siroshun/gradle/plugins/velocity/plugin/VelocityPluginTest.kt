@@ -22,6 +22,9 @@ class VelocityPluginTest {
 
     companion object {
         @JvmStatic
+        fun versions(): List<String> = GradleVersions.all()
+
+        @JvmStatic
         fun matrix(): List<Arguments> =
             GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
     }
@@ -59,5 +62,19 @@ class VelocityPluginTest {
             assertTrue("com/velocitypowered/Marker.txt" !in names, names.toString())
             assertEquals("{\"id\": \"sample\", \"version\": \"1.2.3\"}\n", zip.getInputStream(zip.getEntry("velocity-plugin.json")).readBytes().decodeToString())
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `the jar name can be set and a missing descriptor is reported`(version: String) {
+        val project = plugin().file(
+            "build.gradle.kts",
+            dir.resolve("build.gradle.kts").toFile().readText() + "\nvelocityPlugin { jarName = \"Sample-custom\" }\n",
+        )
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "shadowJar")
+        assertTrue(java.nio.file.Files.exists(dir.resolve("build/libs/Sample-custom.jar")))
+        java.nio.file.Files.delete(dir.resolve("src/main/resources/velocity-plugin.json"))
+        val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
+        assertTrue("velocity-plugin.json is not in src/main/resources" in outcome.output(), outcome.output())
     }
 }
