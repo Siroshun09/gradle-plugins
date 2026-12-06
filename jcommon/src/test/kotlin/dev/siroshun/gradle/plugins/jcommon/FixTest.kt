@@ -64,6 +64,8 @@ class FixTest {
         .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
         .file("build.gradle.kts", "plugins { id(\"dev.siroshun.gradle.plugins.jcommon\") }\njdk { release = 21 }\nrepositories { mavenCentral() }\n")
         .file("src/main/java/A.java", messy)
+        .file("src/test/resources/Sample.java", messy)
+        .file("scripts/B.java", messy)
 
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("matrix")
@@ -77,6 +79,25 @@ class FixTest {
         assertEquals(fixed + "\n", dir.resolve("src/main/java/A.java").readText())
 
         Builds.run(project, version, mode, "-q", "spotlessCheck").assertMaxLines(0)
+
+        // Only source directories are touched: not resources, not files elsewhere.
+        assertEquals(messy, dir.resolve("src/test/resources/Sample.java").readText())
+        assertEquals(messy, dir.resolve("scripts/B.java").readText())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `fix converts CRLF to LF`(version: String) {
+        val project = project().file("src/main/java/A.java", fixed.replace("\n", "\r\n") + "\r\n")
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "fix")
+        assertEquals(fixed + "\n", dir.resolve("src/main/java/A.java").readText())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `check fails on drift`(version: String) {
+        val outcome = Builds.runAndFail(project(), version, BuildMode.PLAIN, "-q", "check", "-x", "compileJava")
+        assertTrue(outcome.output().contains("spotlessJava"), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
