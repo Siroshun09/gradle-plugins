@@ -36,7 +36,6 @@ tasks.test {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
     systemProperty("testkit.gradleVersions", providers.gradleProperty("testkit.gradleVersions").getOrElse(gradle.gradleVersion))
-    // The JUnit version the sample projects use (kept in the version catalog, so that Renovate updates it).
     systemProperty("testkit.junitVersion", libs.versions.junit.get())
 }
 
