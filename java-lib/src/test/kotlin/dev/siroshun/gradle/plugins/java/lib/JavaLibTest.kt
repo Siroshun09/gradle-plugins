@@ -124,9 +124,11 @@ class JavaLibTest {
             """
             plugins { id("dev.siroshun.gradle.plugins.java-lib") }
             jdk { release = ${Runtime.version().feature()} }
+            repositories { mavenCentral() }
+            tests { junit(libs.junit.bom) }
             """.trimIndent(),
         )
-        val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPublication")
+        val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "check")
         assertTrue(outcome.output().contains("description"), outcome.output())
     }
 
@@ -145,5 +147,12 @@ class JavaLibTest {
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "tasks", "--all")
         val upload = outcome.output().lines().count { it.contains("uploadToMavenCentralPortal") }
         assertTrue(upload == 1, outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `the root project is the module of a single-module repository`(version: String) {
+        val outcome = Builds.run(library(), version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "centralModules")
+        assertTrue(outcome.output().contains("project sample"), outcome.output())
     }
 }
