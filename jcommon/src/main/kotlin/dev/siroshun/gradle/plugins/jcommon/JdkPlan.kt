@@ -14,6 +14,8 @@ class JdkPlan private constructor(val release: Int, val testOn: List<Int>) {
     val extraTestJdks: List<Int> = testOn.filter { it != buildJdk }
 
     companion object {
+        private const val MIN_VERSION = 8
+
         /**
          * @param testOn empty means "only on [release]"
          * @throws InvalidConfigurationException when the combination makes no sense, with the fix in the message
@@ -23,6 +25,13 @@ class JdkPlan private constructor(val release: Int, val testOn: List<Int>) {
                 throw InvalidConfigurationException(
                     "release is not set.",
                     "set the lowest Java version you support, e.g. jdk { release = 21 }."
+                )
+            }
+            val invalid = (listOf(release) + testOn).filter { it < MIN_VERSION }
+            if (invalid.isNotEmpty()) {
+                throw InvalidConfigurationException(
+                    "${invalid.joinToString()} is not a Java version.",
+                    "use the feature release number, e.g. 21 for Java 21 (the lowest supported here is $MIN_VERSION)."
                 )
             }
             val tests = testOn.ifEmpty { listOf(release) }.distinct().sorted()

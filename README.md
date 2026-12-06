@@ -10,9 +10,15 @@ A repository for managing Gradle shared build logic to setup projects.
 
 ### jcommon
 
-Plugin for setup project as Java project.
+Base plugin for Java projects (v2).
 
-This can configure Java version shared repositories/dependencies, and more.
+This applies the Java plugin and the JDK model:
+
+```kotlin
+jdk { release = 21; testOn(21, 25) }
+```
+
+`release` is passed to javac as `--release`. The tests run on the build JDK (`max(release, testOn)`); every other JDK in `testOn` gets a `testOn<N>` task that `check` depends on. `quick` runs only the default `test`.
 
 ### maven-publication
 

@@ -73,4 +73,23 @@ class JdkTest {
         assertTrue(outcome.output().contains("testOn(17) is below release(21)."), outcome.output())
         assertTrue(outcome.output().contains("Possible solution: use testOn(25) or lower release."), outcome.output())
     }
+
+    // Needs network access (downloads JUnit). Runs on the JVM of this test, which is the build JDK of the sample.
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `quick runs the tests with JUnit Platform on the build JDK`(version: String) {
+        val junit = requireNotNull(System.getProperty("testkit.junitVersion"))
+        val project = project("jdk { release = ${Runtime.version().feature()} }")
+            .file(
+                "build.gradle.kts",
+                dir.resolve("build.gradle.kts").toFile().readText() + "\n" + """
+                repositories { mavenCentral() }
+                dependencies { testImplementation(platform("org.junit:junit-bom:$junit")); testImplementation("org.junit.jupiter:junit-jupiter"); testRuntimeOnly("org.junit.platform:junit-platform-launcher") }
+                """.trimIndent(),
+            )
+            .file("src/test/java/SampleTest.java", "class SampleTest { @org.junit.jupiter.api.Test void t() {} }\n")
+        Builds.run(project, version, BuildMode.ISOLATED_PROJECTS, "-q", "quick")
+        val report = dir.resolve("build/test-results/test/TEST-SampleTest.xml").toFile().readText()
+        assertTrue(report.contains("tests=\"1\""), report)
+    }
 }

@@ -42,4 +42,13 @@ class JdkPlanTest {
             e.message,
         )
     }
+
+    @Test
+    fun `values that are not Java versions are rejected`() {
+        val e = assertThrows(InvalidConfigurationException::class.java) { JdkPlan.of(0, listOf(-1)) }
+        assertEquals(
+            "Invalid JDK configuration\n  0, -1 is not a Java version.\n  Possible solution: use the feature release number, e.g. 21 for Java 21 (the lowest supported here is 8).",
+            e.message,
+        )
+    }
 }

@@ -6,6 +6,7 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.javadoc.Javadoc
 import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
@@ -30,13 +31,20 @@ abstract class JCommonPlugin : Plugin<Project> {
             try {
                 JdkPlan.of(jdk.release.orNull, jdk.testJdks.get())
             } catch (e: InvalidConfigurationException) {
-                throw GradleException(e.message!!)
+                throw GradleException(e.message ?: "Invalid JDK configuration", e)
             }
         }
 
         target.extensions.getByType<JavaPluginExtension>().toolchain.languageVersion
             .set(plan.map { JavaLanguageVersion.of(it.buildJdk) })
-        target.tasks.withType<JavaCompile>().configureEach { options.release.set(plan.map { it.release }) }
+        target.tasks.withType<JavaCompile>().configureEach {
+            options.release.set(plan.map { it.release })
+            options.encoding = "UTF-8"
+        }
+        target.tasks.withType<Javadoc>().configureEach { options.encoding = "UTF-8" }
+        // Every test task, including the testOn<N> ones, runs JUnit Platform. Anything else a project sets on its
+        // tests belongs in tasks.withType<Test> so that it applies to all of them.
+        target.tasks.withType<Test>().configureEach { useJUnitPlatform() }
 
         target.tasks.register("quick") {
             group = "verification"
@@ -54,7 +62,6 @@ abstract class JCommonPlugin : Plugin<Project> {
                     testClassesDirs = defaultTest.get().testClassesDirs
                     classpath = defaultTest.get().classpath
                     javaLauncher.set(toolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(version)) })
-                    useJUnitPlatform()
                 }
                 tasks.named("check") { dependsOn(testOn) }
             }
