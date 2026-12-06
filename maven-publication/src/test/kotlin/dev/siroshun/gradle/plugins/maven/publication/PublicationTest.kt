@@ -4,6 +4,7 @@ import dev.siroshun.gradle.plugins.testkit.BuildMode
 import dev.siroshun.gradle.plugins.testkit.Builds
 import dev.siroshun.gradle.plugins.testkit.GradleVersions
 import dev.siroshun.gradle.plugins.testkit.SampleProject
+import dev.siroshun.gradle.plugins.testkit.ThrowawayGpgKey
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
@@ -12,8 +13,6 @@ import kotlin.io.path.readText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assertions.fail
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -145,45 +144,20 @@ class PublicationTest {
         assertTrue(pom.contains("<id>someone</id>") && pom.contains("<name>Some One</name>"), pom)
     }
 
-    private fun gpg(home: Path, vararg args: String): Int =
-        ProcessBuilder(listOf("gpg", "--homedir", home.toString(), "--batch") + args)
-            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor()
-
-    // A throwaway key made for the test, in a temporary GnuPG home: nothing of the machine's keys is touched.
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("matrix")
     fun `a configured key signs every artifact with a signature that verifies`(version: String, mode: BuildMode) {
-        val home = Files.createTempDirectory("gnupg")
-        try {
-            home.toFile().setReadable(false, false); home.toFile().setReadable(true, true)
-            home.toFile().setWritable(false, false); home.toFile().setWritable(true, true)
-            home.toFile().setExecutable(false, false); home.toFile().setExecutable(true, true)
-            val generated = try {
-                gpg(home, "--pinentry-mode", "loopback", "--passphrase", "", "--quick-gen-key", "test@example.invalid", "default", "default", "never")
-            } catch (e: java.io.IOException) {
-                -1
-            }
-            // Skipped only when gpg is not installed; if it is installed, failing to make a key is a failure.
-            if (generated == -1 && System.getenv("GITHUB_ACTIONS") == "true") {
-                fail<Unit>("gpg is not installed, but the signing of the artifacts must be verified on GitHub Actions")
-            }
-            assumeTrue(generated != -1, "gpg is not installed here")
-            assertEquals(0, generated, "gpg could not generate a throwaway key")
-
+        ThrowawayGpgKey.create().use { key ->
             Builds.run(
                 project(complete), version, mode, "-q", "publishAllPublicationsToStagingRepository",
-                "-Psigning.gnupg.keyName=test@example.invalid", "-Psigning.gnupg.homeDir=$home", "-Psigning.gnupg.passphrase=",
+                *key.gradleArguments().toTypedArray(),
             )
 
-            listOf("jar", "-sources.jar", "-javadoc.jar", "pom").forEach { suffix ->
-                val name = if (suffix.startsWith("-")) "sample-1.2.3$suffix" else "sample-1.2.3.$suffix"
+            listOf("sample-1.2.3.jar", "sample-1.2.3-sources.jar", "sample-1.2.3-javadoc.jar", "sample-1.2.3.pom").forEach { name ->
                 val signature = staged().resolve("$name.asc")
                 assertTrue(signature.exists(), "$name is not signed")
-                assertEquals(0, gpg(home, "--verify", signature.toString(), staged().resolve(name).toString()), "$name.asc does not verify")
+                assertTrue(key.verifies(signature, staged().resolve(name)), "$name.asc does not verify")
             }
-        } finally {
-            try { ProcessBuilder("gpgconf", "--homedir", home.toString(), "--kill", "gpg-agent").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor() } catch (e: java.io.IOException) { }
-            home.toFile().deleteRecursively()
         }
     }
 
