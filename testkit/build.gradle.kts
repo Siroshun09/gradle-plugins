@@ -39,6 +39,7 @@ tasks.test {
         events("failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
-    // Gradle versions the sample projects run on (comma separated). The oldest supported version and the latest one.
-    systemProperty("testkit.gradleVersions", providers.gradleProperty("testkit.gradleVersions").getOrElse("9.9.3"))
+    // Gradle versions the sample projects run on (comma separated). Defaults to the version running this build (the wrapper,
+    // updated by Renovate); add the oldest supported one with -Ptestkit.gradleVersions=9.0.0,<current>.
+    systemProperty("testkit.gradleVersions", providers.gradleProperty("testkit.gradleVersions").getOrElse(gradle.gradleVersion))
 }
