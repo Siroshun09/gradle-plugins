@@ -29,6 +29,6 @@ abstract class VelocityPluginExtension @Inject constructor(private val dependenc
     fun velocity(api: Provider<MinimalExternalModuleDependency>) {
         dependencies.add("compileOnly", api)
         dependencies.add("testImplementation", api)
-        velocityVersion = api.map { PluginJar.fixedVersion(it, "Velocity API", "velocity-api = { module = \"com.velocitypowered:velocity-api\", version = \"3.4.0-SNAPSHOT\" }") }
+        velocityVersion = api.map { PluginJar.fixedVersion(it, "Velocity API") }
     }
 }

@@ -90,12 +90,12 @@ object PluginJar {
     }
 
     /** The one version a catalog entry fixes (required, strict or preferred), or a message that says how to fix the entry. */
-    fun fixedVersion(dependency: MinimalExternalModuleDependency, what: String, example: String): String {
+    fun fixedVersion(dependency: MinimalExternalModuleDependency, what: String): String {
         val constraint = dependency.versionConstraint
         return listOf(constraint.requiredVersion, constraint.strictVersion, constraint.preferredVersion)
             .firstOrNull { it.isNotEmpty() } ?: throw GradleException(
             "Invalid $what version\n  $dependency has no fixed version.\n" +
-                "  Possible solution: give the catalog entry one version, e.g. $example."
+                "  Possible solution: give the catalog entry one version (version = \"...\")."
         )
     }
 }

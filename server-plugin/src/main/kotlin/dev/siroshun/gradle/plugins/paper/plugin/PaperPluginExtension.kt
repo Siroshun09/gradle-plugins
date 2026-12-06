@@ -24,10 +24,8 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     /** The version of the Paper API given to [paper]; absent before `paper(...)`. */
     val paperVersion: Provider<String> = project.provider { givenPaperVersion?.orNull }
 
-    private var givenMinecraftVersion: Provider<String>? = null
-
     /** The Minecraft version, derived from the Paper API; absent before `paper(...)`. It replaces `${minecraftVersion}` in the descriptor. */
-    val minecraftVersion: Provider<String> = project.provider { givenMinecraftVersion?.orNull }
+    val minecraftVersion: Provider<String> = paperVersion.map { MinecraftVersion.of(it) }
 
     /** The descriptor in the resources: `plugin.yml` (the default) or `paper-plugin.yml` (see [paperDescriptor]). */
     internal var descriptorFile = "plugin.yml"
@@ -50,14 +48,13 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
         project.dependencies.add("testImplementation", api)
         setVersion(
             api.map {
-                PluginJar.fixedVersion(it, "Paper API", "paper = { module = \"io.papermc.paper:paper-api\", version = \"26.3.build.273-stable\" }")
+                PluginJar.fixedVersion(it, "Paper API")
             }
         )
     }
 
     private fun setVersion(version: Provider<String>) {
         givenPaperVersion = version
-        givenMinecraftVersion = version.map { MinecraftVersion.of(it) }
     }
 
     /** `paper-plugin.yml`. */
