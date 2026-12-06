@@ -3,6 +3,8 @@ package dev.siroshun.gradle.plugins.maven.central.portal
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -12,7 +14,8 @@ import java.io.File
 
 /**
  * Checks what Maven Central's validation would reject, before anything is uploaded: for every published module
- * the jar, its sources and javadoc jars and the POM must be there, and every file must be signed.
+ * the jar, its sources and javadoc jars and the POM must be there, and every file must be signed. Snapshots are
+ * refused here too, by the version of what was staged, whatever the version of the project that bundles.
  */
 @DisableCachingByDefault(because = "Only checks its inputs")
 abstract class VerifyCentralBundle : DefaultTask() {
@@ -21,6 +24,10 @@ abstract class VerifyCentralBundle : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val stagingDirectories: ConfigurableFileCollection
+
+    /** How many modules were asked for; fewer staged ones means a module does not publish. */
+    @get:Input
+    abstract val declaredModules: Property<Int>
 
     @TaskAction
     fun verify() {
@@ -34,6 +41,9 @@ abstract class VerifyCentralBundle : DefaultTask() {
         }
         if (poms == 0) {
             problems += "nothing is staged.\n  Possible solution: apply maven-publication to the modules and list them in centralPortal { modules(...) }."
+        } else if (stagingDirectories.files.size < declaredModules.get()) {
+            problems += "${declaredModules.get()} modules are listed, but only ${stagingDirectories.files.size} publish.\n" +
+                "  Possible solution: apply maven-publication (and a Java plugin) in every module of centralPortal { modules(...) }."
         }
         if (problems.isNotEmpty()) {
             throw GradleException("Invalid Central bundle\n" + problems.joinToString("\n") { "  $it" })
@@ -43,9 +53,11 @@ abstract class VerifyCentralBundle : DefaultTask() {
     private fun check(root: File, pom: File): List<String> {
         val base = pom.name.removeSuffix(".pom")
         val dir = pom.parentFile
-        val expected = listOf("$base.pom", "$base.jar", "$base-sources.jar", "$base-javadoc.jar")
         return buildList {
-            expected.forEach { name ->
+            if (dir.name.endsWith("-SNAPSHOT")) {
+                add("${rel(root, dir)} is a snapshot, and snapshots cannot be uploaded to the Central Portal.\n  Possible solution: release a version without -SNAPSHOT.")
+            }
+            listOf("$base.pom", "$base.jar", "$base-sources.jar", "$base-javadoc.jar").forEach { name ->
                 if (!File(dir, name).exists()) {
                     add("${rel(root, dir)}/$name is missing.\n  Possible solution: Maven Central requires the jar, the sources jar, the javadoc jar and the POM; publish through maven-publication.")
                 } else if (!File(dir, "$name.asc").exists()) {

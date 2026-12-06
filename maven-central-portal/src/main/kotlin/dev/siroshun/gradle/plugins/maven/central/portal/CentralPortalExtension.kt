@@ -14,8 +14,12 @@ import javax.inject.Inject
  */
 abstract class CentralPortalExtension @Inject constructor(private val dependencies: DependencyHandler) {
 
+    internal var declared = false
+        private set
+
     /** Project paths whose `publication` is part of the bundle. Each must apply `maven-publication`. */
     fun modules(vararg paths: String) {
+        declared = true
         paths.forEach { dependencies.add(MavenCentralPortalPlugin.MODULES, dependencies.project(mapOf("path" to it))) }
     }
 }

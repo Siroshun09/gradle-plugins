@@ -28,17 +28,19 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
             attributes.attribute(MavenPublicationPlugin.STAGING_ATTRIBUTE, "maven-repository")
         }
 
-        // A single-module repository: the project that applies this plugin is the module.
+        // A single-module repository: the project that applies this plugin is the module, unless modules(...) says otherwise.
         target.pluginManager.withPlugin(PUBLICATION_PLUGIN) {
-            target.afterEvaluate {
-                if (modules.get().dependencies.isEmpty()) extension.modules(target.path)
-            }
+            modules.get().dependencies.addLater(
+                target.provider { if (extension.declared) null else target.dependencies.project(mapOf("path" to target.path)) }
+            )
         }
 
         val verify = target.tasks.register("verifyCentralBundle", VerifyCentralBundle::class.java) {
             group = "verification"
             description = "Checks that the staged files are what Maven Central accepts (complete and signed)."
-            stagingDirectories.from(staging)
+            // Lenient: a listed module that does not publish is reported by name of the problem, not as a variant mismatch.
+            stagingDirectories.from(staging.map { it.incoming.artifactView { lenient(true) }.files })
+            declaredModules.set(target.provider { modules.get().dependencies.size })
         }
         val version = target.providers.provider { target.version.toString() }
         val bundle = target.tasks.register("bundleForCentral", Zip::class.java) {
@@ -47,14 +49,15 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
             dependsOn(verify)
             from(staging)
             destinationDirectory.set(target.layout.buildDirectory.dir("central"))
-            archiveFileName.set(version.map { "${target.name}-$it-central-bundle.zip" })
+            archiveFileName.set("${target.name}-central-bundle.zip")
             isReproducibleFileOrder = true
             isPreserveFileTimestamps = false
         }
 
         val release = target.providers.gradleProperty("release")
         val ci = target.providers.environmentVariable("CI")
-        // First, so that nothing is built or signed for an upload that is not allowed anyway.
+        // Before the bundle is verified and zipped. (The modules' own build tasks are in other projects and
+        // cannot be ordered from here, so they may run first.)
         val allowed = target.tasks.register("checkUploadAllowed") {
             group = "verification"
             description = "Fails unless this is a release build (-Prelease or CI) of a non-snapshot version."
@@ -66,7 +69,7 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
                             "  Possible solution: release a version without -SNAPSHOT."
                     )
                 }
-                if (!release.isPresent && ci.orNull != "true") {
+                if (release.orNull.let { it == null || it == "false" } && ci.orNull != "true") {
                     throw GradleException(
                         "Uploading to the Central Portal needs an explicit release\n" +
                             "  This is neither a CI build nor run with -Prelease.\n" +

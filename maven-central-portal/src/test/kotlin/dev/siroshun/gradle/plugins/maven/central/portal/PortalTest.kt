@@ -77,20 +77,20 @@ class PortalTest {
         )
         .file("src/main/java/Lib.java", source("Lib"))
 
-    private fun twoModules(): SampleProject = SampleProject(dir)
-        .file("settings.gradle.kts", "rootProject.name = \"repo\"\ninclude(\"a\", \"b\")\n")
+    private fun twoModules(moduleVersion: String = "1.0.0", listed: String = "\":a\", \":b\""): SampleProject = SampleProject(dir)
+        .file("settings.gradle.kts", "rootProject.name = \"repo\"\ninclude(\"a\", \"b\", \"docs\")\n")
         .file(
             "build.gradle.kts",
             "plugins { id(\"dev.siroshun.gradle.plugins.maven-central-portal\") }\n" +
-                "version = \"1.0.0\"\n" +
-                "centralPortal { modules(\":a\", \":b\") }\n",
+                "centralPortal { modules($listed) }\n",
         )
+        .file("docs/build.gradle.kts", "plugins { base }\n") // a module that does not publish
         .also { project ->
             listOf("a", "b").forEach {
                 project.file(
                     "$it/build.gradle.kts",
                     "plugins { `java-library`; id(\"dev.siroshun.gradle.plugins.maven-publication\") }\n" +
-                        "group = \"com.example\"\nversion = \"1.0.0\"\n$publication\n",
+                        "group = \"com.example\"\nversion = \"$moduleVersion\"\n$publication\n",
                 )
                 project.file("$it/src/main/java/${it.uppercase()}.java", source(it.uppercase()))
             }
@@ -129,7 +129,7 @@ class PortalTest {
         ThrowawayGpgKey.create().use { key ->
             Builds.run(twoModules(), version, mode, "-q", "bundleForCentral", *key.gradleArguments().toTypedArray())
         }
-        ZipFile(dir.resolve("build/central/repo-1.0.0-central-bundle.zip").toFile()).use { zip ->
+        ZipFile(dir.resolve("build/central/repo-central-bundle.zip").toFile()).use { zip ->
             val names = zip.entries().asSequence().map { it.name }.toSet()
             listOf("a", "b").forEach { m ->
                 listOf("jar", "pom", "jar.asc", "pom.asc").forEach { ext ->
@@ -152,6 +152,53 @@ class PortalTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
+    fun `a snapshot module is refused even when the project that bundles has no version`(version: String) {
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(twoModules(moduleVersion = "1.0.0-SNAPSHOT"), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://127.0.0.1:1"), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("is a snapshot, and snapshots cannot be uploaded"), outcome.output())
+        assertFalse(dir.resolve("build/central").toFile().exists(), "a snapshot was bundled")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a listed module that does not publish is reported`(version: String) {
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(twoModules(listed = "\":a\", \":docs\""), version, BuildMode.PLAIN, "-q", "bundleForCentral", *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("2 modules are listed, but only 1 publish."), outcome.output())
+        assertTrue(outcome.output().contains("apply maven-publication"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `-Prelease=false is not a release`(version: String) {
+        val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease=false")
+        assertTrue(outcome.output().contains("Possible solution: run it with -Prelease."), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a URL that is not https is refused`(version: String) {
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://central.example.com"), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("The Central Portal URL is not https"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `an upload the Portal does not accept is not blamed on the credentials`(version: String) {
+        val url = portal(listOf("PUBLISHED"), uploadStatus = 400)
+        val outcome = ThrowawayGpgKey.create().use { key ->
+            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(outcome.output().contains("Upload to the Central Portal failed (HTTP 400)"), outcome.output())
+        assertFalse(outcome.output().contains("check mavenCentralPortal.username"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
     fun `an upload needs an explicit release`(version: String) {
         val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal")
         assertTrue(outcome.output().contains("Possible solution: run it with -Prelease."), outcome.output())
@@ -168,12 +215,12 @@ class PortalTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("matrix")
     fun `a signed single module is uploaded and the validation is awaited`(version: String, mode: BuildMode) {
-        val url = portal(listOf("PENDING", "VALIDATING", "PUBLISHING"))
+        val url = portal(listOf("PENDING", "VALIDATING", "PUBLISHING", "PUBLISHED"))
         val outcome = ThrowawayGpgKey.create().use { key ->
             Builds.run(singleModule(), version, mode, "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
         }
-        assertTrue(outcome.output().contains("Uploaded lib-1.0.0-central-bundle.zip to the Central Portal (deployment deployment-1)"), outcome.output())
-        assertTrue(outcome.output().contains("Deployment deployment-1: PUBLISHING"), outcome.output())
+        assertTrue(outcome.output().contains("Uploaded lib-central-bundle.zip to the Central Portal (deployment deployment-1)"), outcome.output())
+        assertTrue(outcome.output().contains("Deployment deployment-1: PUBLISHED"), outcome.output())
         val expectedToken = java.util.Base64.getEncoder().encodeToString("user:secret".toByteArray())
         assertEquals(listOf("upload publishingType=AUTOMATIC Bearer $expectedToken bundle=true"), requests.toList())
     }
