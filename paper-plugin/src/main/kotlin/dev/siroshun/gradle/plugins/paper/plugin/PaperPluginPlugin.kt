@@ -1,6 +1,7 @@
 package dev.siroshun.gradle.plugins.paper.plugin
 
 import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
+import dev.siroshun.gradle.plugins.jcommon.Describe
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import xyz.jpenilla.runpaper.RunPaperPlugin
@@ -15,6 +16,7 @@ import xyz.jpenilla.runpaper.task.RunServer
 abstract class PaperPluginPlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
+        target.tasks.withType(Describe::class.java).configureEach { type.set("paper-plugin") }
         val extension = target.extensions.create("paperPlugin", PaperPluginExtension::class.java, target)
         extension.descriptorFile.convention("plugin.yml")
         extension.luckPerms.convention(false)

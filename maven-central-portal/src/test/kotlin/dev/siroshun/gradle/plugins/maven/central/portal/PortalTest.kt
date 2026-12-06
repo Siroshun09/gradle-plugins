@@ -167,6 +167,24 @@ class PortalTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
+    fun `a root that publishes is counted once, however often it is listed`(version: String) {
+        val project = twoModules(listed = "\":a\"")
+            .file("settings.gradle.kts", "rootProject.name = \"repo\"\ninclude(\"a\", \"b\", \"docs\")\n")
+            .file(
+                "build.gradle.kts",
+                "plugins { `java-library`; id(\"dev.siroshun.gradle.plugins.maven-central-portal\"); id(\"dev.siroshun.gradle.plugins.maven-publication\") }\n" +
+                    "group = \"com.example\"\nversion = \"1.0.0\"\n$publication\n" +
+                    "centralPortal { modules(\":\", \":a\", \":a\") }\n",
+            )
+            .file("src/main/java/Root.java", source("Root"))
+        ThrowawayGpgKey.create().use { key ->
+            Builds.run(project, version, BuildMode.PLAIN, "-q", "bundleForCentral", *key.gradleArguments().toTypedArray())
+        }
+        assertTrue(dir.resolve("build/central/repo-central-bundle.zip").toFile().exists())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
     fun `a listed module that does not publish is reported`(version: String) {
         val outcome = ThrowawayGpgKey.create().use { key ->
             Builds.runAndFail(twoModules(listed = "\":a\", \":docs\""), version, BuildMode.PLAIN, "-q", "bundleForCentral", *key.gradleArguments().toTypedArray())
@@ -190,6 +208,9 @@ class PortalTest {
                 val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
                 assertTrue(outcome.output().contains("The Central Portal URL is not https"), "$url:\n${outcome.output()}")
             }
+            // https, but not the Portal: the credentials would go to someone else.
+            val other = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("https://central.example.com"), *key.gradleArguments().toTypedArray())
+            assertTrue(other.output().contains("The Central Portal URL is not the Portal"), other.output())
         }
     }
 

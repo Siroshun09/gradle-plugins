@@ -85,6 +85,10 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                             developerConnection.set("scm:git@github.com:$repo.git")
                             url.set("https://github.com/$repo")
                         }
+                        issueManagement {
+                            system.set("GitHub Issues")
+                            url.set("https://github.com/$repo/issues")
+                        }
                     }
                     licenses {
                         extension.licenses.get().distinct().forEach { l -> license { name.set(l.name); url.set(l.url) } }

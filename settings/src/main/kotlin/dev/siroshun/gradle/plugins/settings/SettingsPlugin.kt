@@ -66,11 +66,10 @@ abstract class SettingsPlugin : Plugin<Settings> {
                 val failure = parameters.result.get().failure
                     .map { it.message.orEmpty().lineSequence().firstOrNull().orEmpty() }.orElse(null)
                 SummaryFormat.lines(summary, failure).forEach(::println)
-                if (summary.total > 0 || failure != null) {
-                    val out = root.resolve("build/reports/summary/summary.json")
-                    Files.createDirectories(out.parent)
-                    Files.writeString(out, SummaryFormat.json(summary, failure))
-                }
+                // Always: a stale FAIL from an earlier build must not outlive a build that passed.
+                val out = root.resolve("build/reports/summary/summary.json")
+                Files.createDirectories(out.parent)
+                Files.writeString(out, SummaryFormat.json(summary, failure))
             } catch (e: Exception) {
                 System.err.println("Could not write the build summary: $e")
             }

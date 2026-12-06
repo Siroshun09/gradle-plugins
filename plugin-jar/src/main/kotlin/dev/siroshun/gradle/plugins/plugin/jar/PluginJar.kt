@@ -54,15 +54,14 @@ object PluginJar {
 
         // The plugin jar is the shadow jar and has the plain name, so the plain jar steps aside.
         target.tasks.named("jar", Jar::class.java) { archiveClassifier.set("plain") }
-        target.tasks.named("shadowJar", ShadowJar::class.java) { archiveFileName.set(jarName.map { "$it.jar" }) }
+        val shadowJar = target.tasks.named("shadowJar", ShadowJar::class.java) { archiveFileName.set(jarName.map { "$it.jar" }) }
 
         val verify = target.tasks.register("verifyPluginDescriptor", VerifyPluginDescriptor::class.java) {
             group = "verification"
-            description = "Checks that the plugin descriptor is in the resources."
+            description = "Checks that the plugin descriptor is in the plugin jar."
             descriptorName.set(descriptorFile)
             hint.set(descriptorHint)
-            dependsOn(resources)
-            resourcesDirectory.set(target.layout.dir(resources.map { it.destinationDir }))
+            pluginJar.set(shadowJar.flatMap { it.archiveFile })
         }
         target.tasks.named("check") { dependsOn(verify) }
     }

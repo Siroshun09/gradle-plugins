@@ -19,14 +19,8 @@ import org.gradle.api.provider.Provider
  */
 abstract class PaperPluginExtension @Inject constructor(private val project: Project) {
 
-    private var givenPaperVersion: Provider<String>? = null
-
-    /** The version of the Paper API given to [paper]; reading it before `paper(...)` is an error. */
-    val paperVersion: Provider<String> = project.provider {
-        givenPaperVersion?.get() ?: throw GradleException(
-            "Invalid paperPlugin settings\n  The Paper version is not set.\n  Possible solution: call paper(...) in paperPlugin { }."
-        )
-    }
+    /** The version of the Paper API given to [paper]. */
+    abstract val paperVersion: Property<String>
 
     /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
     abstract val minecraftVersion: Property<String>
@@ -65,7 +59,7 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     }
 
     private fun setVersion(version: Provider<String>) {
-        givenPaperVersion = version
+        paperVersion.set(version)
         minecraftVersion.set(version.map { MinecraftVersion.of(it) })
     }
 
