@@ -21,6 +21,7 @@ plugins {
 
 gradlePlugin {
     setupPlugin(project.group, "paper-plugin", "Siro's Gradle shared build logic, for a Paper / Folia plugin.")
+    setupPlugin(project.group, "velocity-plugin", "Siro's Gradle shared build logic, for a Velocity plugin.")
 }
 
 repositories {
@@ -31,6 +32,7 @@ repositories {
 }
 
 dependencies {
-    api(projects.gradlePluginsPluginJar)
+    api(projects.gradlePluginsJcommon)
+    implementation(libs.shadow)
     implementation(libs.run.task)
 }

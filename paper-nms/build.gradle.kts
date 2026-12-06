@@ -24,7 +24,7 @@ gradlePlugin {
 }
 
 repositories {
-    // paperweight-userdev and run-task (through paper-plugin) are published to the Gradle Plugin Portal only.
+    // paperweight-userdev and run-task (through server-plugin) are published to the Gradle Plugin Portal only.
     gradlePluginPortal {
         content {
             includeGroupAndSubgroups("io.papermc.paperweight")
@@ -34,6 +34,6 @@ repositories {
 }
 
 dependencies {
-    api(projects.gradlePluginsPaperPlugin)
+    api(projects.gradlePluginsServerPlugin)
     implementation(libs.paperweight.userdev)
 }
