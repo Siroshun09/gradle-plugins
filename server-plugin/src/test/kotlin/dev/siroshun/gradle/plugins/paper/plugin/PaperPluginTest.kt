@@ -235,4 +235,35 @@ class PaperPluginTest {
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "compileClasspath")
         assertTrue("FAILED" !in outcome.output() && "brigadier" in outcome.output(), outcome.output())
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `the Minecraft version can be read`(version: String) {
+        val project = plugin(block = "tasks.register(\"show\") { val v = paperPlugin.minecraftVersion; doLast { println(\"mc=\" + v.get()) } }")
+        assertTrue("mc=26.3" in Builds.run(project, version, BuildMode.PLAIN, "-q", "show").output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `the jar of a module is also collected in the root project`(version: String) {
+        val repo = dir.resolve("stub-repo")
+        StubRepository.add(repo, "io.papermc.paper", "paper-api", "26.3.build.0-test", "org/bukkit/PaperMarker.txt")
+        val project = SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"repo\"\ninclude(\"mod\")\n")
+            .file("gradle/libs.versions.toml", catalog())
+            .file("build.gradle.kts", "plugins { id(\"dev.siroshun.gradle.plugins.paper-plugin\") apply false }\n")
+            .file(
+                "mod/build.gradle.kts",
+                """
+                plugins { id("dev.siroshun.gradle.plugins.paper-plugin") }
+                jdk { release = ${Runtime.version().feature()} }
+                repositories { maven(uri("${repo.toUri()}")); mavenCentral() }
+                paperPlugin { paper(libs.paper); jarName = "Mod-1.0" }
+                """.trimIndent(),
+            )
+            .file("mod/src/main/resources/plugin.yml", "name: Mod\nversion: \${projectVersion}\n")
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "assemble")
+        assertTrue(Files.exists(dir.resolve("build/libs/Mod-1.0.jar")))
+        assertTrue(Files.exists(dir.resolve("mod/build/libs/Mod-1.0.jar")))
+    }
 }

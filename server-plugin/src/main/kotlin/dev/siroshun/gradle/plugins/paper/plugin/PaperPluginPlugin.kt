@@ -24,12 +24,12 @@ abstract class PaperPluginPlugin : Plugin<Project> {
             DEFAULT_RELEASE,
             target.provider { extension.descriptorFile },
             extension.jarName,
-            target.provider { extension.minecraftVersion?.orNull },
+            extension.minecraftVersion,
             ", or use paperDescriptor() if you have paper-plugin.yml"
         )
 
         val runServer = target.tasks.named("runServer", RunServer::class.java)
-        runServer.configure { version.convention(target.provider { extension.minecraftVersion?.orNull }) }
+        runServer.configure { version.convention(extension.minecraftVersion) }
         val luckPerms = target.tasks.register("downloadLuckPerms", DownloadLuckPerms::class.java) {
             description = "Downloads the latest LuckPerms for runServer."
             metadataUrl.convention(DownloadLuckPerms.METADATA_URL)

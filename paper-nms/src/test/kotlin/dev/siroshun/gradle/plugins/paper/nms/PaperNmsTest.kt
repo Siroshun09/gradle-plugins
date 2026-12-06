@@ -61,4 +61,20 @@ class PaperNmsTest {
         val outcome = Builds.runAndFail(plugin("", paper = ""), version, BuildMode.PLAIN, "-q", "help")
         assertTrue("call paper(...) in paperPlugin { }" in outcome.output(), outcome.output())
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `the jar can keep Mojang's names`(version: String) {
+        val project = plugin("paperNms { mojangProduction() }").file(
+            "build.gradle.kts",
+            dir.resolve("build.gradle.kts").toFile().readText() + "\n" + """
+                tasks.register("reobf") {
+                    val c = provider { project.extensions.getByType<io.papermc.paperweight.userdev.PaperweightUserExtension>().reobfArtifactConfiguration.get().toString() }
+                    doLast { println("reobf=" + c.get()) }
+                }
+            """.trimIndent(),
+        )
+        val out = Builds.run(project, version, BuildMode.PLAIN, "-q", "reobf").output()
+        assertTrue("MOJANG_PRODUCTION" in out || "mojang" in out.lowercase(), out)
+    }
 }

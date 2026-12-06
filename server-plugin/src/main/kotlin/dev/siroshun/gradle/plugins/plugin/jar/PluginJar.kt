@@ -7,6 +7,7 @@ import dev.siroshun.gradle.plugins.jcommon.JdkExtension
 import org.gradle.api.Project
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 
@@ -61,6 +62,16 @@ object PluginJar {
         // The plugin jar is the shadow jar and has the plain name, so the plain jar steps aside.
         target.tasks.named("jar", Jar::class.java) { archiveClassifier.set("plain") }
         val shadowJar = target.tasks.named("shadowJar", ShadowJar::class.java) { archiveFileName.set(jarName.map { "$it.jar" }) }
+
+        // The jars of the modules are also collected in the root project's build/libs, where a CI run picks them up.
+        if (target.path != ":") {
+            val copy = target.tasks.register("copyPluginJarToRoot", Copy::class.java) {
+                description = "Copies the plugin jar to the root project's build/libs."
+                from(shadowJar.flatMap { it.archiveFile })
+                into(target.layout.settingsDirectory.dir("build/libs"))
+            }
+            target.tasks.named("assemble") { dependsOn(copy) }
+        }
 
         val verify = target.tasks.register("verifyPluginDescriptor", VerifyPluginDescriptor::class.java) {
             group = "verification"

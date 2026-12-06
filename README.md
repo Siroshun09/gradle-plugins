@@ -113,6 +113,8 @@ paperPlugin {
 }
 ```
 
+`paperPlugin.minecraftVersion` can be read (e.g. for a jar name). In a multi-module build every module's plugin jar is also copied to the root project's `build/libs`, where a CI run picks them up.
+
 `run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API.
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
@@ -127,6 +129,8 @@ Plugin for a Paper plugin that uses the server's internals (NMS): `paper-plugin`
 plugins { id("dev.siroshun.gradle.plugins.paper-nms") }   // instead of paper-plugin
 paperPlugin { paper(libs.paper) }
 paperNms { inTestsOnly() }      // optional: the server's internals in the tests only
+// paperNms { mojangProduction() } // optional: the jar keeps Mojang's names (paperweight's MOJANG_PRODUCTION)
+// paperNms { folia(libs.versions.folia) } // optional: Folia's internals (the dev bundle of that Folia version)
 ```
 
 paperweight is applied after the build script is evaluated (run-paper resolves the dev bundle at configuration time, so even `help` downloads it the first time), so its `paperweight { }` block and tasks such as `reobfJar` do not exist in the script: configure them with `plugins.withId("io.papermc.paperweight.userdev") { ... }`.
