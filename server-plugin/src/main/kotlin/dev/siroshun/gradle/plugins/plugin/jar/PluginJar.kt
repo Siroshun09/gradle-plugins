@@ -62,8 +62,8 @@ object PluginJar {
             }
         }
 
-        // The plugin jar is the shadow jar and has the plain name, so the plain jar steps aside.
-        target.tasks.named("jar", Jar::class.java) { archiveClassifier.set("plain") }
+        // The plugin jar is the shadow jar; a plain jar next to it would only be mistaken for it.
+        target.tasks.named("jar", Jar::class.java) { enabled = false }
         val shadowJar = target.tasks.named("shadowJar", ShadowJar::class.java) { archiveFileName.set(jarName.map { "$it.jar" }) }
 
         // The jars of the modules are also collected in the build/libs next to settings.gradle.kts, where a CI run picks them up.
