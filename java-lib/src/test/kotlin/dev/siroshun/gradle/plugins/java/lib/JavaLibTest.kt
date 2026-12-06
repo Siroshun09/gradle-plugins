@@ -47,6 +47,12 @@ class JavaLibTest {
                 jdk { release = ${Runtime.version().feature()} }
                 repositories { mavenCentral() }
                 tests { junit(libs.junit.bom) }
+                publication {
+                    description = "A sample library"
+                    github("siroshun09/sample")
+                    apache2()
+                    developer("siroshun09")
+                }
                 dependencies { compileOnlyApi("org.jetbrains:annotations:26.1.0") }
                 """.trimIndent(),
             )
@@ -108,5 +114,45 @@ class JavaLibTest {
         )
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "testRuntimeClasspath")
         assertTrue(outcome.output().contains("org.junit.platform:junit-platform-launcher"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `check fails when the publication is not described`(version: String) {
+        val project = library().file(
+            "build.gradle.kts",
+            """
+            plugins { id("dev.siroshun.gradle.plugins.java-lib") }
+            jdk { release = ${Runtime.version().feature()} }
+            repositories { mavenCentral() }
+            tests { junit(libs.junit.bom) }
+            """.trimIndent(),
+        )
+        val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "check")
+        assertTrue(outcome.output().contains("description"), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `only the root project gets the upload tasks`(version: String) {
+        val project = library()
+            .file("settings.gradle.kts", "rootProject.name = \"sample\"\ninclude(\"sub\")\n")
+            .file(
+                "sub/build.gradle.kts",
+                """
+                plugins { id("dev.siroshun.gradle.plugins.java-lib") }
+                jdk { release = ${Runtime.version().feature()} }
+                """.trimIndent(),
+            )
+        val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "tasks", "--all")
+        val upload = outcome.output().lines().count { it.contains("uploadToMavenCentralPortal") }
+        assertTrue(upload == 1, outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `the root project is the module of a single-module repository`(version: String) {
+        val outcome = Builds.run(library(), version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "centralModules")
+        assertTrue(outcome.output().contains("project sample"), outcome.output())
     }
 }
