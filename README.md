@@ -137,7 +137,7 @@ paperweight is applied after the build script is evaluated (run-paper resolves t
 
 ### velocity-plugin
 
-Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 25), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced). `run-task` is on the build classpath too: apply `xyz.jpenilla.run-velocity` without a version.
+Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 25), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced). `run-velocity` is applied by this plugin (do not apply it yourself): `runVelocity` runs the Velocity API version given to `velocity(...)`.
 
 ```kotlin
 plugins { id("dev.siroshun.gradle.plugins.velocity-plugin") }

@@ -73,4 +73,15 @@ class VelocityPluginTest {
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
         assertTrue("velocity-plugin.json is not in the plugin jar" in outcome.output(), outcome.output())
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `runVelocity runs the Velocity API version`(version: String) {
+        val project = plugin().file(
+            "build.gradle.kts",
+            dir.resolve("build.gradle.kts").toFile().readText() + "\n" +
+                "tasks.register(\"show\") { val v = tasks.named<xyz.jpenilla.runvelocity.task.RunVelocity>(\"runVelocity\").flatMap { it.version }; doLast { println(\"velocity=\" + v.get()) } }\n",
+        )
+        assertTrue("velocity=0.0-test" in Builds.run(project, version, BuildMode.PLAIN, "-q", "show").output())
+    }
 }
