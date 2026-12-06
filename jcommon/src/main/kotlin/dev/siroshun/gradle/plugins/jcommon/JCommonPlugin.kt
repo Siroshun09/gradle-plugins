@@ -1,5 +1,8 @@
 package dev.siroshun.gradle.plugins.jcommon
 
+import com.diffplug.gradle.spotless.SpotlessExtension
+import com.diffplug.gradle.spotless.SpotlessPlugin
+import com.diffplug.spotless.LineEnding
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
@@ -46,6 +49,8 @@ abstract class JCommonPlugin : Plugin<Project> {
             systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
         }
 
+        configureFix(target)
+
         target.tasks.register("quick") {
             group = "verification"
             description = "Compiles and runs the tests on the build JDK only."
@@ -65,6 +70,28 @@ abstract class JCommonPlugin : Plugin<Project> {
                 }
                 tasks.named("check") { dependsOn(testOn) }
             }
+        }
+    }
+
+    // Nothing here changes how lines are wrapped (no full formatter), and the Spotless setup is owned by this plugin.
+    // It does not add a repository for google-java-format: with repositories declared in settings, a project
+    // repository would be rejected.
+    private fun configureFix(target: Project) {
+        target.plugins.apply(SpotlessPlugin::class.java)
+        target.extensions.configure(SpotlessExtension::class.java) {
+            java {
+                target("src/*/java/**/*.java") // source directories only: not resources, not generated sources
+                lineEndings = LineEnding.UNIX
+                removeUnusedImports()
+                importOrder("", "javax|java", "\\#") // IntelliJ's default: others, then javax/java, then static
+                trimTrailingWhitespace()
+                endWithNewline()
+            }
+        }
+        target.tasks.register("fix") {
+            group = "verification"
+            description = "Applies the deterministic fixes (imports, trailing whitespace, final newline)."
+            dependsOn("spotlessApply")
         }
     }
 }
