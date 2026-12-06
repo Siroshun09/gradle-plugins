@@ -6,6 +6,7 @@ import dev.siroshun.gradle.plugins.jcommon.JCommonPlugin
 import dev.siroshun.gradle.plugins.jcommon.JdkExtension
 import org.gradle.api.Project
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 
@@ -27,9 +28,9 @@ object PluginJar {
     fun apply(
         target: Project,
         defaultRelease: Int,
-        descriptorFile: Property<String>,
+        descriptorFile: Provider<String>,
         jarName: Property<String>,
-        minecraftVersion: Property<String>,
+        minecraftVersion: Provider<String>,
         descriptorHint: String,
     ) {
         target.plugins.apply(JCommonPlugin::class.java)

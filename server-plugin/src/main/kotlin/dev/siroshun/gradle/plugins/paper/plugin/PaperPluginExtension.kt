@@ -19,24 +19,28 @@ import org.gradle.api.provider.Provider
  */
 abstract class PaperPluginExtension @Inject constructor(private val project: Project) {
 
-    /** The version of the Paper API given to [paper]. */
-    abstract val paperVersion: Property<String>
+    private var givenPaperVersion: Provider<String>? = null
+
+    /** The version of the Paper API given to [paper]; absent before `paper(...)`. */
+    val paperVersion: Provider<String> = project.provider { givenPaperVersion?.orNull }
 
     /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
-    abstract val minecraftVersion: Property<String>
+    internal var minecraftVersion: Provider<String>? = null
+        private set
 
     /** The descriptor in the resources: `plugin.yml` (the default) or `paper-plugin.yml` (see [paperDescriptor]). */
-    abstract val descriptorFile: Property<String>
+    internal var descriptorFile = "plugin.yml"
+        private set
 
     /** The name of the plugin jar, without `.jar`. The default is `<project>-<version>`. */
     abstract val jarName: Property<String>
 
-    /** Whether `runServer` also loads the latest LuckPerms (see [runWithLuckPerms]). */
-    abstract val luckPerms: Property<Boolean>
+    internal var luckPerms = false
+        private set
 
     /** `runServer` loads the latest LuckPerms, downloaded when the task runs. */
     fun runWithLuckPerms() {
-        luckPerms.set(true)
+        luckPerms = true
     }
 
     /** Compiles against the Paper API (it is not bundled) and tests with it. */
@@ -53,13 +57,13 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     }
 
     private fun setVersion(version: Provider<String>) {
-        paperVersion.set(version)
-        minecraftVersion.set(version.map { MinecraftVersion.of(it) })
+        givenPaperVersion = version
+        minecraftVersion = version.map { MinecraftVersion.of(it) }
     }
 
     /** `paper-plugin.yml`. */
     fun paperDescriptor() {
-        descriptorFile.set("paper-plugin.yml")
+        descriptorFile = "paper-plugin.yml"
     }
 }
 

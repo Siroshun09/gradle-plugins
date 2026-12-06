@@ -1,7 +1,6 @@
 package dev.siroshun.gradle.plugins.maven.publication
 
 import java.io.Serializable
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 
 data class License(val name: String, val url: String) : Serializable
@@ -25,14 +24,15 @@ abstract class PublicationExtension {
     abstract val description: Property<String>
 
     /** `owner/name`. The URL, the SCM and the issue tracker of the POM are derived from it. */
-    abstract val githubRepository: Property<String>
+    var githubRepository: String? = null
+        private set
 
-    abstract val licenses: ListProperty<License>
+    internal val licenses = mutableListOf<License>()
 
-    abstract val developers: ListProperty<Developer>
+    internal val developers = mutableListOf<Developer>()
 
     fun github(repository: String) {
-        githubRepository.set(repository)
+        githubRepository = repository
     }
 
     fun apache2() = license("Apache License, Version 2.0", "https://www.apache.org/licenses/LICENSE-2.0")
@@ -42,11 +42,11 @@ abstract class PublicationExtension {
     fun gplV3() = license("GNU General Public License, Version 3.0", "https://www.gnu.org/licenses/gpl-3.0.txt")
 
     fun license(name: String, url: String) {
-        licenses.add(License(name, url))
+        licenses += License(name, url)
     }
 
     @JvmOverloads
     fun developer(id: String, name: String = id) {
-        developers.add(Developer(id, name))
+        developers += Developer(id, name)
     }
 }

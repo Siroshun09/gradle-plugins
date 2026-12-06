@@ -14,7 +14,7 @@ abstract class VelocityPluginPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.tasks.withType(Describe::class.java).configureEach { type.set("velocity-plugin") }
         val extension = target.extensions.create("velocityPlugin", VelocityPluginExtension::class.java)
-        val descriptor = target.objects.property(String::class.java).convention("velocity-plugin.json")
+        val descriptor = target.provider { "velocity-plugin.json" }
         PluginJar.apply(target, DEFAULT_RELEASE, descriptor, extension.jarName, target.objects.property(String::class.java), "")
     }
 
