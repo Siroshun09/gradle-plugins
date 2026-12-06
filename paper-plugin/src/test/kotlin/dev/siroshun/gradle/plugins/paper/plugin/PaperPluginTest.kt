@@ -229,4 +229,16 @@ class PaperPluginTest {
         assertTrue("compileOnly" in serverDependencyConfigurations(version, "internals()"))
         assertEquals("paperweight=[testImplementation]", serverDependencyConfigurations(version, "internalsInTests()"))
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `the internals calls are checked`(version: String) {
+        val conflicting = plugin(block = "paperPlugin { internals(); internalsInTests() }")
+        assertTrue("call only one of internals() and internalsInTests()" in Builds.runAndFail(conflicting, version, BuildMode.PLAIN, "-q", "help").output())
+        val before = plugin().file(
+            "build.gradle.kts",
+            "plugins { id(\"dev.siroshun.gradle.plugins.paper-plugin\") }\njdk { release = ${Runtime.version().feature()} }\npaperPlugin { internals() }\n",
+        )
+        assertTrue("call paper(...) before internals()" in Builds.runAndFail(before, version, BuildMode.PLAIN, "-q", "help").output())
+    }
 }
