@@ -9,7 +9,7 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 
-/** A jar without its descriptor, or with `${...}` left in it, is a plugin the server refuses to load. */
+/** A jar without its descriptor is a plugin the server refuses to load. */
 @DisableCachingByDefault(because = "Reads a few files")
 abstract class VerifyPluginDescriptor : DefaultTask() {
 
@@ -27,15 +27,7 @@ abstract class VerifyPluginDescriptor : DefaultTask() {
         if (!file.isFile) {
             throw GradleException(
                 "Invalid plugin descriptor\n  $name is not in src/main/resources.\n" +
-                    "  Possible solution: add it, or use paperDescriptor() / bukkitDescriptor() in paperPlugin { } to pick the one you have."
-            )
-        }
-        val left = file.readLines().withIndex().filter { "\${" in it.value }
-        if (left.isNotEmpty()) {
-            throw GradleException(
-                "Invalid plugin descriptor\n  $name still has placeholders:\n" +
-                    left.joinToString("\n") { "    line ${it.index + 1}: ${it.value.trim()}" } +
-                    "\n  Possible solution: only \${projectVersion} and \${minecraftVersion} are replaced."
+                    "  Possible solution: add it, or use paperDescriptor() in paperPlugin { } if you have paper-plugin.yml."
             )
         }
     }

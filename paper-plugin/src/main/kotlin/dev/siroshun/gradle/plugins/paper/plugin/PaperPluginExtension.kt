@@ -22,7 +22,7 @@ abstract class PaperPluginExtension @Inject constructor(private val dependencies
     /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
     abstract val minecraftVersion: Property<String>
 
-    /** The descriptor in the resources: `plugin.yml` (Bukkit, the default) or `paper-plugin.yml`. */
+    /** The descriptor in the resources: `plugin.yml` (the default) or `paper-plugin.yml` (see [paperDescriptor]). */
     abstract val descriptorFile: Property<String>
 
     /** The name of the plugin jar, without `.jar`. The default is `<project>-<version>`. */
@@ -47,11 +47,6 @@ abstract class PaperPluginExtension @Inject constructor(private val dependencies
         useApi(notation)
         val version = notation.split(':').getOrNull(2)?.substringBefore('@')
         minecraftVersion.set(MinecraftVersion.of(version?.takeIf { it.isNotEmpty() } ?: throw noVersion(notation)))
-    }
-
-    /** `plugin.yml` (the default). */
-    fun bukkitDescriptor() {
-        descriptorFile.set("plugin.yml")
     }
 
     /** `paper-plugin.yml`. */

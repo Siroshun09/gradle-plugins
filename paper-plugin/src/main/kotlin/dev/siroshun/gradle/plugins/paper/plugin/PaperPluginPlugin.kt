@@ -50,7 +50,7 @@ abstract class PaperPluginPlugin : Plugin<Project> {
 
         val verify = target.tasks.register("verifyPluginDescriptor", VerifyPluginDescriptor::class.java) {
             group = "verification"
-            description = "Checks that the plugin descriptor is in the resources and has no placeholder left."
+            description = "Checks that the plugin descriptor is in the resources."
             descriptorName.set(extension.descriptorFile)
             dependsOn(resources)
             resourcesDirectory.set(target.layout.dir(resources.map { it.destinationDir }))

@@ -108,7 +108,7 @@ class PaperPluginTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
-    fun `the repository of Paper and the default release are set`(version: String) {
+    fun `the repository of Paper is added`(version: String) {
         val project = plugin(block = "tasks.register(\"show\") { doLast { println(repositories.map { (it as MavenArtifactRepository).url }) } }")
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "show")
         assertTrue("https://repo.papermc.io/repository/maven-public/" in outcome.output(), outcome.output())
