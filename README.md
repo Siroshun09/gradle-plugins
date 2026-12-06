@@ -108,7 +108,7 @@ paperPlugin { paper(libs.paper) }
 paperNms { inTestsOnly() }      // optional: the server's internals in the tests only
 ```
 
-paperweight is applied after the build script is evaluated (run-paper resolves the dev bundle at configuration time, so even `help` downloads it the first time), so its `paperweight { }` block and tasks such as `reobfJar` do not exist in the script: configure them with `plugins.withId("io.papermc.paperweight.userdev") { ... }`. `pluginManagement` needs the Gradle Plugin Portal (its default) to get paperweight-userdev.
+paperweight is applied after the build script is evaluated (run-paper resolves the dev bundle at configuration time, so even `help` downloads it the first time), so its `paperweight { }` block and tasks such as `reobfJar` do not exist in the script: configure them with `plugins.withId("io.papermc.paperweight.userdev") { ... }`.
 
 ### velocity-plugin
 

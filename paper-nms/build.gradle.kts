@@ -40,7 +40,6 @@ dependencies {
     implementation(libs.paperweight.userdev)
 }
 
-
 kotlin {
     jvmToolchain(21)
 }
