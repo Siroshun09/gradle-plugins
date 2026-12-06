@@ -22,6 +22,18 @@ jdk { release = 21; testOn(21, 25) }
 
 `fix` applies the deterministic fixes: unused imports are removed, imports are ordered like IntelliJ's default (others, `javax`/`java`, static), trailing whitespace is trimmed and files end with a newline. `check` verifies them, so a build fails on import-order or whitespace drift; run `./gradlew fix`. Lines are never re-wrapped, and files use LF line endings. The fixes use Spotless, which downloads google-java-format from the project's repositories, so the project must declare a repository such as `mavenCentral()`.
 
+`tests { junit(libs.junit.bom) }` adds JUnit Jupiter (versions from the BOM) and the launcher that Gradle 9 requires.
+
+### java-lib
+
+Plugin for a Java library: `jcommon` plus the `api` / `compileOnlyApi` configurations.
+
+```kotlin
+plugins { id("dev.siroshun.gradle.plugins.java-lib") }
+jdk { release = 21 }
+tests { junit(libs.junit.bom) }
+```
+
 ### maven-publication
 
 Plugin for setting up Maven publication.

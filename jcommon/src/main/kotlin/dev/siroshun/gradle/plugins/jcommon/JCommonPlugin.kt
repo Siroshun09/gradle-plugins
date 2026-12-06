@@ -30,6 +30,7 @@ abstract class JCommonPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.plugins.apply(JavaPlugin::class.java)
         val jdk = target.extensions.create("jdk", JdkExtension::class.java)
+        target.extensions.create("tests", TestsExtension::class.java)
 
         val plan = target.provider { JdkPlan.of(jdk.release.orNull, jdk.testJdks.get()) }
 

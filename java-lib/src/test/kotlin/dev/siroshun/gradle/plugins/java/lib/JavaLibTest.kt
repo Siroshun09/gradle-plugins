@@ -1,0 +1,74 @@
+package dev.siroshun.gradle.plugins.java.lib
+
+import dev.siroshun.gradle.plugins.testkit.BuildMode
+import dev.siroshun.gradle.plugins.testkit.Builds
+import dev.siroshun.gradle.plugins.testkit.GradleVersions
+import dev.siroshun.gradle.plugins.testkit.SampleProject
+import java.nio.file.Path
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+
+/** A library project as a user writes it. Needs network access (JUnit is downloaded). */
+class JavaLibTest {
+
+    @TempDir
+    lateinit var dir: Path
+
+    companion object {
+        @JvmStatic
+        fun versions(): List<String> = GradleVersions.all()
+
+        @JvmStatic
+        fun matrix(): List<Arguments> =
+            GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
+    }
+
+    private fun library(): SampleProject {
+        val junit = requireNonNull(System.getProperty("testkit.junitVersion"))
+        return SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
+            .file(
+                "build.gradle.kts",
+                """
+                plugins { id("dev.siroshun.gradle.plugins.java-lib") }
+                jdk { release = ${Runtime.version().feature()} }
+                repositories { mavenCentral() }
+                tests { junit("org.junit:junit-bom:$junit") }
+                dependencies { compileOnlyApi("org.jetbrains:annotations:26.1.0") }
+                """.trimIndent(),
+            )
+            .file("src/main/java/Greeter.java", "public class Greeter { public String greet() { return \"hello\"; } }\n")
+            .file(
+                "src/test/java/GreeterTest.java",
+                """
+                import org.junit.jupiter.api.Test;
+
+                import static org.junit.jupiter.api.Assertions.assertEquals;
+
+                class GreeterTest {
+                    @Test void greets() { assertEquals("hello", new Greeter().greet()); }
+                }
+                """.trimIndent() + "\n",
+            )
+    }
+
+    private fun requireNonNull(value: String?): String = requireNotNull(value) { "run these tests through Gradle" }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("matrix")
+    fun `a library builds, tests and checks with one command`(version: String, mode: BuildMode) {
+        val outcome = Builds.run(library(), version, mode, "-q", "check")
+        assertTrue(dir.resolve("build/test-results/test/TEST-GreeterTest.xml").toFile().exists(), outcome.output())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `api and compileOnlyApi are available`(version: String) {
+        val outcome = Builds.run(library(), version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "compileOnlyApi")
+        assertEquals(true, outcome.output().contains("org.jetbrains:annotations:26.1.0"), outcome.output())
+    }
+}
