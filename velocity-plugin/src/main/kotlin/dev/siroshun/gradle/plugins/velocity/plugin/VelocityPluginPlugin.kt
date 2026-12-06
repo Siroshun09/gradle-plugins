@@ -19,7 +19,7 @@ abstract class VelocityPluginPlugin : Plugin<Project> {
     }
 
     companion object {
-        /** What Velocity's API needs. */
-        const val DEFAULT_RELEASE = 21
+        /** What the current Velocity API (4.x) needs. */
+        const val DEFAULT_RELEASE = 25
     }
 }

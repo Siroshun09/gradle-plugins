@@ -16,6 +16,7 @@ import org.gradle.language.jvm.tasks.ProcessResources
 object PluginJar {
 
     const val PAPER_REPOSITORY = "https://repo.papermc.io/repository/maven-public/"
+    private val PAPER_REPOSITORY_GROUPS = listOf("io.papermc", "com.velocitypowered", "net.kyori")
 
     /**
      * @param defaultRelease `jdk.release` unless the project sets it: the Java version the platform's API needs
@@ -35,7 +36,11 @@ object PluginJar {
         target.plugins.apply(ShadowPlugin::class.java)
         target.extensions.getByType(JdkExtension::class.java).release.convention(defaultRelease)
         jarName.convention(target.provider { "${target.name}-${target.version}" })
-        target.repositories.maven { setUrl(PAPER_REPOSITORY) }
+        target.repositories.maven {
+            setUrl(PAPER_REPOSITORY)
+            // Only what PaperMC hosts, and the BOM its POMs import: everything else comes from the project's own repositories.
+            content { PAPER_REPOSITORY_GROUPS.forEach { includeGroupAndSubgroups(it) } }
+        }
 
         val version = target.provider { target.version.toString() }
         val resources = target.tasks.named("processResources", ProcessResources::class.java) {
