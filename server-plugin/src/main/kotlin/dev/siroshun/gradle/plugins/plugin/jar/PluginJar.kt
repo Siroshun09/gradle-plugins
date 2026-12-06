@@ -6,6 +6,7 @@ import dev.siroshun.gradle.plugins.jcommon.JCommonPlugin
 import dev.siroshun.gradle.plugins.jcommon.JdkExtension
 import org.gradle.api.Project
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 
@@ -16,7 +17,7 @@ import org.gradle.language.jvm.tasks.ProcessResources
 object PluginJar {
 
     const val PAPER_REPOSITORY = "https://repo.papermc.io/repository/maven-public/"
-    private val PAPER_REPOSITORY_GROUPS = listOf("io.papermc", "com.velocitypowered", "net.kyori")
+    private val PAPER_REPOSITORY_GROUPS = listOf("io.papermc", "com.velocitypowered", "net.kyori", "com.mojang", "net.md-5")
 
     /**
      * @param defaultRelease `jdk.release` unless the project sets it: the Java version the platform's API needs
@@ -27,9 +28,9 @@ object PluginJar {
     fun apply(
         target: Project,
         defaultRelease: Int,
-        descriptorFile: Property<String>,
+        descriptorFile: Provider<String>,
         jarName: Property<String>,
-        minecraftVersion: Property<String>,
+        minecraftVersion: Provider<String>,
         descriptorHint: String,
     ) {
         target.plugins.apply(JCommonPlugin::class.java)
@@ -38,7 +39,7 @@ object PluginJar {
         jarName.convention(target.provider { "${target.name}-${target.version}" })
         target.repositories.maven {
             setUrl(PAPER_REPOSITORY)
-            // Only what PaperMC hosts, and the BOM its POMs import: everything else comes from the project's own repositories.
+            // Only what PaperMC hosts, and what its POMs need that Maven Central lacks (brigadier, bungeecord-chat) or import (the adventure BOM): everything else comes from the project's own repositories.
             content { PAPER_REPOSITORY_GROUPS.forEach { includeGroupAndSubgroups(it) } }
         }
 

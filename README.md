@@ -18,7 +18,7 @@ This applies the Java plugin and the JDK model:
 jdk { release = 21; testOn(21, 25) }
 ```
 
-`release` is passed to javac as `--release`. The tests run on the build JDK (`max(release, testOn)`); every other JDK in `testOn` gets a `testOn<N>` task that `check` depends on. `quick` runs only the default `test`.
+`release` is passed to javac as `--release`. The tests run on the build JDK (`max(release, testOn)`); every JDK in `testOn` gets a `testOn<N>` task, and `check` depends on those other than the build JDK (whose task is the same as `test`). `quick` runs only the default `test`.
 
 `fix` applies the deterministic fixes: unused imports are removed, imports are ordered like IntelliJ's default (others, `javax`/`java`, static), trailing whitespace is trimmed and files end with a newline. `check` verifies them, so a build fails on import-order or whitespace drift; run `./gradlew fix`. Lines are never re-wrapped, and files use LF line endings. The fixes use Spotless, which downloads google-java-format from the project's repositories, so the project must declare a repository such as `mavenCentral()`.
 
@@ -95,7 +95,7 @@ paperPlugin {
 `run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API.
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
-- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The PaperMC repository is added to the project's repositories for `io.papermc`, `com.velocitypowered` and `net.kyori` only; declare `mavenCentral()` (and the rest) yourself.
+- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The PaperMC repository is added to the project's repositories for `io.papermc`, `com.velocitypowered`, `net.kyori`, `com.mojang` and `net.md-5` only; declare `mavenCentral()` (and the rest) yourself.
 - `jdk.release` defaults to 25 (what Paper's current API needs); set it for an older Paper API that runs on Java 21.
 
 ### paper-nms
@@ -112,7 +112,7 @@ paperweight is applied after the build script is evaluated (run-paper resolves t
 
 ### velocity-plugin
 
-Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 25), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced).
+Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 25), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced). `run-task` is on the build classpath too: apply `xyz.jpenilla.run-velocity` without a version.
 
 ```kotlin
 plugins { id("dev.siroshun.gradle.plugins.velocity-plugin") }

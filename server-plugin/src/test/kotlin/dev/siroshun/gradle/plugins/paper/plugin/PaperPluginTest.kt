@@ -215,4 +215,24 @@ class PaperPluginTest {
     fun `describe tells it is a Paper plugin`(version: String) {
         assertTrue("(paper-plugin)" in Builds.run(plugin(), version, BuildMode.PLAIN, "-q", "describe").output())
     }
+
+    // The stub in the other tests cannot show what the repository filter lets through: the real Paper API needs
+    // artifacts that Maven Central does not have (brigadier, bungeecord-chat).
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `the real Paper API resolves with only Maven Central besides the PaperMC repository`(version: String) {
+        val project = plugin()
+            .file("gradle/libs.versions.toml", catalog("version = \"26.3.build.273-stable\""))
+            .file(
+                "build.gradle.kts",
+                """
+                plugins { id("dev.siroshun.gradle.plugins.paper-plugin") }
+                jdk { release = 25 }
+                repositories { mavenCentral() }
+                paperPlugin { paper(libs.paper) }
+                """.trimIndent(),
+            )
+        val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "compileClasspath")
+        assertTrue("FAILED" !in outcome.output() && "brigadier" in outcome.output(), outcome.output())
+    }
 }

@@ -18,27 +18,25 @@ abstract class PaperPluginPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.tasks.withType(Describe::class.java).configureEach { type.set("paper-plugin") }
         val extension = target.extensions.create("paperPlugin", PaperPluginExtension::class.java, target)
-        extension.descriptorFile.convention("plugin.yml")
-        extension.luckPerms.convention(false)
         target.plugins.apply(RunPaperPlugin::class.java)
         PluginJar.apply(
             target,
             DEFAULT_RELEASE,
-            extension.descriptorFile,
+            target.provider { extension.descriptorFile },
             extension.jarName,
-            extension.minecraftVersion,
+            target.provider { extension.minecraftVersion?.orNull },
             ", or use paperDescriptor() if you have paper-plugin.yml"
         )
 
         val runServer = target.tasks.named("runServer", RunServer::class.java)
-        runServer.configure { version.convention(extension.minecraftVersion) }
+        runServer.configure { version.convention(target.provider { extension.minecraftVersion?.orNull }) }
         val luckPerms = target.tasks.register("downloadLuckPerms", DownloadLuckPerms::class.java) {
             description = "Downloads the latest LuckPerms for runServer."
             metadataUrl.convention(DownloadLuckPerms.METADATA_URL)
             jar.convention(target.layout.buildDirectory.file("run-plugins/LuckPerms.jar"))
         }
         runServer.configure {
-            pluginJars.from(extension.luckPerms.map { enabled -> target.files(if (enabled) listOf(luckPerms.flatMap { it.jar }) else emptyList<Any>()) })
+            pluginJars.from(target.provider { extension.luckPerms }.map { enabled -> target.files(if (enabled) listOf(luckPerms.flatMap { it.jar }) else emptyList<Any>()) })
         }
     }
 

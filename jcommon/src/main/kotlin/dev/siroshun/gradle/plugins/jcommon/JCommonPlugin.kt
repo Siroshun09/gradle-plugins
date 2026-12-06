@@ -22,7 +22,7 @@ import org.gradle.kotlin.dsl.withType
 /**
  * The base of every project type: applies the Java plugin, the JDK model (`jdk { }`) and `tests { }`.
  *
- * The default `test` task runs on the build JDK; every other JDK in `testOn(...)` gets a `testOn<N>` task
+ * The default `test` task runs on the build JDK; every JDK in `testOn(...)` gets a `testOn<N>` task
  * that `check` depends on, while `quick` runs only the default `test`.
  */
 abstract class JCommonPlugin : Plugin<Project> {
@@ -32,7 +32,7 @@ abstract class JCommonPlugin : Plugin<Project> {
         val jdk = target.extensions.create("jdk", JdkExtension::class.java, target)
         target.extensions.create("tests", TestsExtension::class.java)
 
-        val plan = target.provider { JdkPlan.of(jdk.release.orNull, jdk.testJdks.get()) }
+        val plan = target.provider { JdkPlan.of(jdk.release.orNull, jdk.testJdks.toList()) }
 
         target.extensions.getByType<JavaPluginExtension>().toolchain.languageVersion
             .set(plan.map { JavaLanguageVersion.of(it.buildJdk) })

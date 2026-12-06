@@ -38,9 +38,9 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                 group = "verification"
                 description = "Checks that the POM has what Maven Central requires."
                 projectDescription.set(extension.description)
-                githubRepository.set(extension.githubRepository)
-                licenses.set(extension.licenses)
-                developers.set(extension.developers)
+                githubRepository.set(target.provider { extension.githubRepository })
+                licenses.set(target.provider { extension.licenses.toList() })
+                developers.set(target.provider { extension.developers.toList() })
             }
             target.tasks.named("check") { dependsOn(verify) }
             if (target.state.executed) {
@@ -78,7 +78,7 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                 pom {
                     name.set(project.name)
                     extension.description.orNull?.let { description.set(it) }
-                    extension.githubRepository.orNull?.let { repo ->
+                    extension.githubRepository?.let { repo ->
                         url.set("https://github.com/$repo")
                         scm {
                             connection.set("scm:git:https://github.com/$repo.git")
@@ -91,10 +91,10 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                         }
                     }
                     licenses {
-                        extension.licenses.get().distinct().forEach { l -> license { name.set(l.name); url.set(l.url) } }
+                        extension.licenses.distinct().forEach { l -> license { name.set(l.name); url.set(l.url) } }
                     }
                     developers {
-                        extension.developers.get().forEach { d -> developer { id.set(d.id); name.set(d.name) } }
+                        extension.developers.forEach { d -> developer { id.set(d.id); name.set(d.name) } }
                     }
                 }
             }
