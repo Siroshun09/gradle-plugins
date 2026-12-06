@@ -1,5 +1,7 @@
 package dev.siroshun.gradle.plugins.jcommon
 
+import com.diffplug.gradle.spotless.SpotlessExtension
+import com.diffplug.gradle.spotless.SpotlessPlugin
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
@@ -46,6 +48,8 @@ abstract class JCommonPlugin : Plugin<Project> {
             systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
         }
 
+        configureFix(target)
+
         target.tasks.register("quick") {
             group = "verification"
             description = "Compiles and runs the tests on the build JDK only."
@@ -65,6 +69,25 @@ abstract class JCommonPlugin : Plugin<Project> {
                 }
                 tasks.named("check") { dependsOn(testOn) }
             }
+        }
+    }
+
+    // `fix` applies the deterministic fixes (design 6); `check` verifies them. They never change line breaks:
+    // a full formatter is not part of the base (design 13.1, D6).
+    private fun configureFix(target: Project) {
+        target.plugins.apply(SpotlessPlugin::class.java)
+        target.extensions.configure(SpotlessExtension::class.java) {
+            java {
+                removeUnusedImports()
+                importOrder("", "javax|java", "\\#") // IntelliJ's default: others, then javax/java, then static
+                trimTrailingWhitespace()
+                endWithNewline()
+            }
+        }
+        target.tasks.register("fix") {
+            group = "verification"
+            description = "Applies the deterministic fixes (imports, trailing whitespace, final newline)."
+            dependsOn("spotlessApply")
         }
     }
 }

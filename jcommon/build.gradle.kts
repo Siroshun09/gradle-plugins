@@ -9,6 +9,10 @@ gradlePlugin {
     }
 }
 
+dependencies {
+    implementation(libs.spotless)
+}
+
 tasks.test {
     systemProperty("testkit.junitVersion", libs.versions.junit.get())
 }
