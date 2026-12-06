@@ -1,0 +1,69 @@
+package dev.siroshun.gradle.plugins.plugin.jar
+
+import com.github.jengelman.gradle.plugins.shadow.ShadowPlugin
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import dev.siroshun.gradle.plugins.jcommon.JCommonPlugin
+import dev.siroshun.gradle.plugins.jcommon.JdkExtension
+import org.gradle.api.Project
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.bundling.Jar
+import org.gradle.language.jvm.tasks.ProcessResources
+
+/**
+ * What a server plugin needs whatever the platform: `jcommon`, a descriptor with the project version in it, and a
+ * jar that bundles the `implementation` dependencies. The platform plugins call [apply] and add their own API.
+ */
+object PluginJar {
+
+    const val PAPER_REPOSITORY = "https://repo.papermc.io/repository/maven-public/"
+
+    /**
+     * @param defaultRelease `jdk.release` unless the project sets it: the Java version the platform's API needs
+     * @param descriptorFile the descriptor in the resources
+     * @param jarName the plugin jar, without `.jar`
+     * @param minecraftVersion replaces `${minecraftVersion}` in the descriptor, when there is one
+     */
+    fun apply(
+        target: Project,
+        defaultRelease: Int,
+        descriptorFile: Property<String>,
+        jarName: Property<String>,
+        minecraftVersion: Property<String>,
+        descriptorHint: String,
+    ) {
+        target.plugins.apply(JCommonPlugin::class.java)
+        target.plugins.apply(ShadowPlugin::class.java)
+        target.extensions.getByType(JdkExtension::class.java).release.convention(defaultRelease)
+        jarName.convention(target.provider { "${target.name}-${target.version}" })
+        target.repositories.maven { setUrl(PAPER_REPOSITORY) }
+
+        val version = target.provider { target.version.toString() }
+        val resources = target.tasks.named("processResources", ProcessResources::class.java) {
+            inputs.property("projectVersion", version)
+            inputs.property("minecraftVersion", minecraftVersion.orElse(""))
+            inputs.property("descriptorFile", descriptorFile)
+            filteringCharset = "UTF-8"
+            eachFile {
+                if (path == descriptorFile.get()) {
+                    // A placeholder without a value fails the build here, naming it.
+                    val values = listOfNotNull("projectVersion" to version.get(), minecraftVersion.orNull?.let { "minecraftVersion" to it })
+                    expand(values.toMap()) { escapeBackslash.set(true) }
+                }
+            }
+        }
+
+        // The plugin jar is the shadow jar and has the plain name, so the plain jar steps aside.
+        target.tasks.named("jar", Jar::class.java) { archiveClassifier.set("plain") }
+        target.tasks.named("shadowJar", ShadowJar::class.java) { archiveFileName.set(jarName.map { "$it.jar" }) }
+
+        val verify = target.tasks.register("verifyPluginDescriptor", VerifyPluginDescriptor::class.java) {
+            group = "verification"
+            description = "Checks that the plugin descriptor is in the resources."
+            descriptorName.set(descriptorFile)
+            hint.set(descriptorHint)
+            dependsOn(resources)
+            resourcesDirectory.set(target.layout.dir(resources.map { it.destinationDir }))
+        }
+        target.tasks.named("check") { dependsOn(verify) }
+    }
+}

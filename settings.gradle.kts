@@ -36,6 +36,8 @@ sequenceOf(
     "maven-central-portal",
     "maven-publication",
     "paper-plugin",
+    "plugin-jar",
+    "velocity-plugin",
     "settings"
 ).forEach {
     val projectName = "${rootProject.name}-$it"

@@ -1,4 +1,4 @@
-package dev.siroshun.gradle.plugins.paper.plugin
+package dev.siroshun.gradle.plugins.plugin.jar
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -16,6 +16,10 @@ abstract class VerifyPluginDescriptor : DefaultTask() {
     @get:Input
     abstract val descriptorName: Property<String>
 
+    /** What to do when the descriptor is missing; it depends on the platform. */
+    @get:Input
+    abstract val hint: Property<String>
+
     // Not an input: the directory does not exist when the project has no resources, which is what this reports.
     @get:Internal
     abstract val resourcesDirectory: DirectoryProperty
@@ -27,7 +31,7 @@ abstract class VerifyPluginDescriptor : DefaultTask() {
         if (!file.isFile) {
             throw GradleException(
                 "Invalid plugin descriptor\n  $name is not in src/main/resources.\n" +
-                    "  Possible solution: add it, or use paperDescriptor() in paperPlugin { } if you have paper-plugin.yml."
+                    "  Possible solution: add it${hint.get()}."
             )
         }
     }

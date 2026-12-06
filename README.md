@@ -99,6 +99,18 @@ tasks.runServer { minecraftVersion(paperPlugin.minecraftVersion.get()) }
 - The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories.
 - `jdk.release` defaults to 25 (what Paper's current API needs); set it for an older Paper API that runs on Java 21.
 
+### velocity-plugin
+
+Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 21), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced).
+
+```kotlin
+plugins { id("dev.siroshun.gradle.plugins.velocity-plugin") }
+velocityPlugin {
+    velocity(libs.velocity.api)
+    // jarName = "WarnActions-${project.version}"
+}
+```
+
 ### settings
 
 Plugin for `settings.gradle(.kts)`.

@@ -4,11 +4,10 @@ import dev.siroshun.gradle.plugins.testkit.BuildMode
 import dev.siroshun.gradle.plugins.testkit.Builds
 import dev.siroshun.gradle.plugins.testkit.GradleVersions
 import dev.siroshun.gradle.plugins.testkit.SampleProject
+import dev.siroshun.gradle.plugins.testkit.StubRepository
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.io.TempDir
@@ -31,25 +30,10 @@ class PaperPluginTest {
             GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
     }
 
-    /** A module with one file in its jar, in the layout of a Maven repository. */
-    private fun stub(repo: Path, group: String, name: String, version: String, entry: String) {
-        val base = repo.resolve(group.replace('.', '/')).resolve(name).resolve(version)
-        Files.createDirectories(base)
-        Files.writeString(
-            base.resolve("$name-$version.pom"),
-            "<project><modelVersion>4.0.0</modelVersion><groupId>$group</groupId><artifactId>$name</artifactId><version>$version</version></project>",
-        )
-        ZipOutputStream(Files.newOutputStream(base.resolve("$name-$version.jar"))).use {
-            it.putNextEntry(ZipEntry(entry))
-            it.write(1)
-            it.closeEntry()
-        }
-    }
-
     private fun plugin(descriptor: String = "name: Sample\nversion: \${projectVersion}\napi-version: \"\${minecraftVersion}\"\n", block: String = ""): SampleProject {
         val repo = dir.resolve("stub-repo")
-        stub(repo, "io.papermc.paper", "paper-api", "26.3.build.0-test", "org/bukkit/PaperMarker.txt")
-        stub(repo, "org.example", "lib", "1.0", "org/example/LibMarker.txt")
+        StubRepository.add(repo, "io.papermc.paper", "paper-api", "26.3.build.0-test", "org/bukkit/PaperMarker.txt")
+        StubRepository.add(repo, "org.example", "lib", "1.0", "org/example/LibMarker.txt")
         return SampleProject(dir)
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
             .file(
