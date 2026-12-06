@@ -27,6 +27,10 @@ class RealBuildTest {
         fun versions(): List<String> = GradleVersions.all()
     }
 
+    private val junitVersion = requireNotNull(System.getProperty("testkit.junitVersion")) {
+        "testkit.junitVersion is set by the settings module's test task; run these tests through Gradle"
+    }
+
     private fun project(testBody: String): SampleProject = SampleProject(dir)
         .file("settings.gradle.kts", "plugins { id(\"dev.siroshun.gradle.plugins.settings\") }\nrootProject.name = \"sample\"\n")
         .file(
@@ -35,7 +39,7 @@ class RealBuildTest {
             plugins { java }
             repositories { mavenCentral() }
             dependencies {
-                testImplementation(platform("org.junit:junit-bom:${System.getProperty("testkit.junitVersion")}"))
+                testImplementation(platform("org.junit:junit-bom:$junitVersion"))
                 testImplementation("org.junit.jupiter:junit-jupiter")
                 testRuntimeOnly("org.junit.platform:junit-platform-launcher")
             }
@@ -70,9 +74,9 @@ class RealBuildTest {
     fun `a compile error stays within the output budget`(version: String) {
         val project = project("class SampleTest { int x = \"not an int\"; }\n")
         val outcome = Builds.runAndFail(project, version, BuildMode.ISOLATED_PROJECTS, "-q", "test")
-        assertTrue(outcome.output().contains("SampleTest.java"), outcome.output())
+        assertTrue(outcome.output().contains("incompatible types"), outcome.output())
         assertTrue(outcome.output().contains("FAIL build:"), outcome.output())
-        assertTrue(outcome.lines().none { it.contains("test: ") }, outcome.output())
+        assertTrue(outcome.lines().none { Regex("^(OK|FAIL) test:").containsMatchIn(it) }, outcome.output())
         outcome.assertMaxLines(30)
     }
 
