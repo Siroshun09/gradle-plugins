@@ -13,6 +13,7 @@ import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.javadoc.Javadoc
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.kotlin.dsl.configure
@@ -92,6 +93,7 @@ abstract class JCommonPlugin : Plugin<Project> {
                 useJUnitPlatform()
                 testLogging {
                     events(TestLogEvent.FAILED, TestLogEvent.SKIPPED)
+                    exceptionFormat = TestExceptionFormat.FULL
                 }
                 systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
             }
