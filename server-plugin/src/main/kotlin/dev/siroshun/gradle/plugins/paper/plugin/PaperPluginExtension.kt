@@ -1,7 +1,7 @@
 package dev.siroshun.gradle.plugins.paper.plugin
 
+import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
 import javax.inject.Inject
-import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.provider.Property
@@ -24,9 +24,8 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     /** The version of the Paper API given to [paper]; absent before `paper(...)`. */
     val paperVersion: Provider<String> = project.provider { givenPaperVersion?.orNull }
 
-    /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
-    internal var minecraftVersion: Provider<String>? = null
-        private set
+    /** The Minecraft version, derived from the Paper API; absent before `paper(...)`. It replaces `${minecraftVersion}` in the descriptor. */
+    val minecraftVersion: Provider<String> = paperVersion.map { MinecraftVersion.of(it) }
 
     /** The descriptor in the resources: `plugin.yml` (the default) or `paper-plugin.yml` (see [paperDescriptor]). */
     internal var descriptorFile = "plugin.yml"
@@ -49,16 +48,13 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
         project.dependencies.add("testImplementation", api)
         setVersion(
             api.map {
-                val constraint = it.versionConstraint
-                listOf(constraint.requiredVersion, constraint.strictVersion, constraint.preferredVersion)
-                    .firstOrNull { v -> v.isNotEmpty() } ?: throw noVersion(it.toString())
+                PluginJar.fixedVersion(it, "Paper API")
             }
         )
     }
 
     private fun setVersion(version: Provider<String>) {
         givenPaperVersion = version
-        minecraftVersion = version.map { MinecraftVersion.of(it) }
     }
 
     /** `paper-plugin.yml`. */
@@ -67,7 +63,3 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     }
 }
 
-private fun noVersion(api: String) = GradleException(
-    "Invalid Paper API version\n  $api has no fixed version to derive the Minecraft version from.\n" +
-        "  Possible solution: give the catalog entry one version, e.g. paper = { module = \"io.papermc.paper:paper-api\", version = \"26.3.build.273-stable\" }."
-)

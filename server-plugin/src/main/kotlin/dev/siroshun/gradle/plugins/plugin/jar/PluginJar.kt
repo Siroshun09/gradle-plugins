@@ -4,9 +4,13 @@ import com.github.jengelman.gradle.plugins.shadow.ShadowPlugin
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import dev.siroshun.gradle.plugins.jcommon.JCommonPlugin
 import dev.siroshun.gradle.plugins.jcommon.JdkExtension
+import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Copy
+import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 
@@ -62,6 +66,19 @@ object PluginJar {
         target.tasks.named("jar", Jar::class.java) { archiveClassifier.set("plain") }
         val shadowJar = target.tasks.named("shadowJar", ShadowJar::class.java) { archiveFileName.set(jarName.map { "$it.jar" }) }
 
+        // The jars of the modules are also collected in the build/libs next to settings.gradle.kts, where a CI run picks them up.
+        if (target.path != ":") {
+            val copy = target.tasks.register("copyPluginJarToRoot", Copy::class.java) {
+                description = "Copies the plugin jar to the root project's build/libs."
+                from(shadowJar.flatMap { it.archiveFile })
+                into(target.layout.settingsDirectory.dir("build/libs"))
+            }
+            target.tasks.named("assemble") { dependsOn(copy) }
+            target.tasks.named("clean", Delete::class.java) {
+                delete(jarName.map { target.layout.settingsDirectory.file("build/libs/$it.jar") })
+            }
+        }
+
         val verify = target.tasks.register("verifyPluginDescriptor", VerifyPluginDescriptor::class.java) {
             group = "verification"
             description = "Checks that the plugin descriptor is in the plugin jar."
@@ -70,5 +87,15 @@ object PluginJar {
             pluginJar.set(shadowJar.flatMap { it.archiveFile })
         }
         target.tasks.named("check") { dependsOn(verify) }
+    }
+
+    /** The one version a catalog entry fixes (required, strict or preferred), or a message that says how to fix the entry. */
+    fun fixedVersion(dependency: MinimalExternalModuleDependency, what: String): String {
+        val constraint = dependency.versionConstraint
+        return listOf(constraint.requiredVersion, constraint.strictVersion, constraint.preferredVersion)
+            .firstOrNull { it.isNotEmpty() } ?: throw GradleException(
+            "Invalid $what version\n  $dependency has no fixed version.\n" +
+                "  Possible solution: give the catalog entry one version (version = \"...\")."
+        )
     }
 }

@@ -1,5 +1,6 @@
 package dev.siroshun.gradle.plugins.velocity.plugin
 
+import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
 import javax.inject.Inject
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.artifacts.dsl.DependencyHandler
@@ -21,9 +22,13 @@ abstract class VelocityPluginExtension @Inject constructor(private val dependenc
     /** The name of the plugin jar, without `.jar`. The default is `<project>-<version>`. */
     abstract val jarName: Property<String>
 
-    /** Compiles against the Velocity API (it is not bundled) and tests with it. */
+    internal var velocityVersion: Provider<String>? = null
+        private set
+
+    /** Compiles against the Velocity API (it is not bundled) and tests with it; `runVelocity` runs this version. */
     fun velocity(api: Provider<MinimalExternalModuleDependency>) {
         dependencies.add("compileOnly", api)
         dependencies.add("testImplementation", api)
+        velocityVersion = api.map { PluginJar.fixedVersion(it, "Velocity API") }
     }
 }
