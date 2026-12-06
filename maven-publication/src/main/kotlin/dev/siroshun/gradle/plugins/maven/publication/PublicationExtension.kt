@@ -6,6 +6,8 @@ import org.gradle.api.provider.Property
 
 data class License(val name: String, val url: String) : Serializable
 
+data class Developer(val id: String, val name: String) : Serializable
+
 /**
  * The `publication { }` block: what Maven Central requires in a POM, and nothing else.
  *
@@ -27,7 +29,7 @@ abstract class PublicationExtension {
 
     abstract val licenses: ListProperty<License>
 
-    abstract val developers: ListProperty<String>
+    abstract val developers: ListProperty<Developer>
 
     fun github(repository: String) {
         githubRepository.set(repository)
@@ -43,7 +45,7 @@ abstract class PublicationExtension {
         licenses.add(License(name, url))
     }
 
-    fun developer(name: String) {
-        developers.add(name)
+    fun developer(id: String, name: String = id) {
+        developers.add(Developer(id, name))
     }
 }

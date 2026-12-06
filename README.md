@@ -36,9 +36,20 @@ tests { junit(libs.junit.bom) }
 
 ### maven-publication
 
-Plugin for setting up Maven publication.
+Plugin for publishing a Java project to Maven Central (v2).
 
-This also have utilities of basic pom configuration.
+```kotlin
+publication {
+    description = "A library that does X."
+    github("owner/name")   // URL, SCM and issue tracker of the POM
+    apache2()              // or mit(), gplV3(), license(name, url)
+    developer("someone")   // developer(id, name) for a display name
+}
+```
+
+It publishes the jar with its sources and javadoc jars and a POM made from the block to `build/publication/staging` (emptied before each publish), and exposes that directory as the `centralStaging` configuration. Artifacts are signed when `signing.gnupg.keyName` is set (with `signing.gnupg.*`); otherwise they stay unsigned. `verifyPublication` (part of `check` and of every publish to staging) lists what Maven Central requires but the block does not set.
+
+v1's `mavenPublication { }` (arbitrary `pom` actions, repositories) is removed. `maven-central-portal` still has the v1 behavior until it is rewritten to consume `centralStaging`.
 
 ### maven-central-portal
 

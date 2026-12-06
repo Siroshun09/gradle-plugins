@@ -1,13 +1,13 @@
 package dev.siroshun.gradle.plugins.maven.publication
 
-import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
-import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Delete
+import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.maven.plugins.MavenPublishPlugin
@@ -33,14 +33,8 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
             name = STAGING_REPOSITORY
             setUrl(stagingDir)
         }
-        // The staging directory holds exactly this publication, not the leftovers of an earlier version.
-        target.tasks.withType(PublishToMavenRepository::class.java).configureEach {
-            // The task's repository is not set yet at this point, so go by the task name.
-            if (name.endsWith("To${STAGING_REPOSITORY.capitalize()}Repository")) {
-                val dir = stagingDir
-                doFirst { dir.get().asFile.deleteRecursively() }
-            }
-        }
+        // The staging directory holds exactly the publications being made, not the leftovers of an earlier version.
+        val cleanStaging = target.tasks.register("cleanStaging", Delete::class.java) { delete(stagingDir) }
 
         val verify = target.tasks.register("verifyPublication", VerifyPublication::class.java) {
             group = "verification"
@@ -50,15 +44,28 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
             licenses.set(extension.licenses)
             developers.set(extension.developers)
         }
-        target.pluginManager.withPlugin("base") { target.tasks.named("check") { dependsOn(verify) } }
+        // A project without the Java plugin (an aggregator root) has nothing to publish: it is left alone.
+        target.pluginManager.withPlugin("java") {
+            target.tasks.named("check") { dependsOn(verify) }
+            target.afterEvaluate { publishJava(this, extension, publishing, stagingDir, verify, cleanStaging)
+            }
+        }
+    }
 
-        target.afterEvaluate {
-            if (!plugins.hasPlugin(JavaPlugin::class.java)) {
-                throw GradleException(
-                    "maven-publication needs a Java project\n" +
-                        "  The java plugin is not applied.\n" +
-                        "  Possible solution: apply java-library (or java-lib) as well."
-                )
+    // afterEvaluate: the POM's licenses and developers are lists that MavenPom takes as plain values, not providers.
+    private fun publishJava(
+        project: Project,
+        extension: PublicationExtension,
+        publishing: PublishingExtension,
+        stagingDir: Provider<Directory>,
+        verify: TaskProvider<VerifyPublication>,
+        cleanStaging: TaskProvider<Delete>,
+    ) {
+        project.run {
+            // Only a complete POM, on a clean directory, is staged. The task's repository is not set when
+            // tasks are configured, so the staging tasks are recognised by name.
+            tasks.withType(PublishToMavenRepository::class.java).configureEach {
+                if (name.endsWith("To${STAGING_REPOSITORY.capitalize()}Repository")) dependsOn(verify, cleanStaging)
             }
             extensions.getByType(JavaPluginExtension::class.java).apply {
                 withSourcesJar()
@@ -85,7 +92,7 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
                         extension.licenses.get().forEach { l -> license { name.set(l.name); url.set(l.url) } }
                     }
                     developers {
-                        extension.developers.get().forEach { d -> developer { id.set(d); name.set(d) } }
+                        extension.developers.get().forEach { d -> developer { id.set(d.id); name.set(d.name) } }
                     }
                 }
             }

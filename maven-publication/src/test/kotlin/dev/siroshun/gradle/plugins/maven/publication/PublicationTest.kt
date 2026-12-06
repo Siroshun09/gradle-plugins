@@ -12,6 +12,7 @@ import kotlin.io.path.readText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -110,7 +111,79 @@ class PublicationTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
+    fun `publishing to staging needs a complete POM and stages nothing otherwise`(version: String) {
+        val outcome = Builds.runAndFail(project(""), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
+        assertTrue(outcome.output().contains("Invalid publication"), outcome.output())
+        assertFalse(dir.resolve("build/publication/staging").exists())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a blank description and a repository that is not owner-name are rejected`(version: String) {
+        val publication = "publication { description = \" \"; github(\"Siroshun09\"); apache2(); developer(\"x\") }"
+        val output = Builds.runAndFail(project(publication), version, BuildMode.PLAIN, "-q", "verifyPublication").output()
+        assertTrue(output.contains("description is not set."), output)
+        assertTrue(output.contains("the repository \"Siroshun09\" is not owner/name."), output)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a project without the java plugin is left alone`(version: String) {
+        val project = SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"root\"\n")
+            .file("build.gradle.kts", "plugins { base; id(\"dev.siroshun.gradle.plugins.maven-publication\") }\n")
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "check").assertMaxLines(0)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a developer can have a name different from the id`(version: String) {
+        val publication = complete.replace("developer(\"someone\")", "developer(\"someone\", \"Some One\")")
+        Builds.run(project(publication), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
+        val pom = staged().resolve("sample-1.2.3.pom").readText()
+        assertTrue(pom.contains("<id>someone</id>") && pom.contains("<name>Some One</name>"), pom)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
     fun `a complete POM passes check`(version: String) {
         Builds.run(project(complete), version, BuildMode.PLAIN, "-q", "verifyPublication").assertMaxLines(0)
+    }
+
+    private fun gpg(home: Path, vararg args: String): Int =
+        ProcessBuilder(listOf("gpg", "--homedir", home.toString(), "--batch") + args)
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor()
+
+    // A throwaway key made for the test, in a temporary GnuPG home: nothing of the machine's keys is touched.
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("matrix")
+    fun `a configured key signs every artifact with a signature that verifies`(version: String, mode: BuildMode) {
+        val home = Files.createTempDirectory("gnupg")
+        try {
+            home.toFile().setReadable(false, false); home.toFile().setReadable(true, true)
+            home.toFile().setWritable(false, false); home.toFile().setWritable(true, true)
+            home.toFile().setExecutable(false, false); home.toFile().setExecutable(true, true)
+            val generated = try {
+                gpg(home, "--pinentry-mode", "loopback", "--passphrase", "", "--quick-gen-key", "test@example.invalid", "default", "default", "never")
+            } catch (e: java.io.IOException) {
+                -1
+            }
+            assumeTrue(generated == 0, "gpg is not available here")
+
+            Builds.run(
+                project(complete), version, mode, "-q", "publishAllPublicationsToStagingRepository",
+                "-Psigning.gnupg.keyName=test@example.invalid", "-Psigning.gnupg.homeDir=$home", "-Psigning.gnupg.passphrase=",
+            )
+
+            listOf("jar", "-sources.jar", "-javadoc.jar", "pom").forEach { suffix ->
+                val name = if (suffix.startsWith("-")) "sample-1.2.3$suffix" else "sample-1.2.3.$suffix"
+                val signature = staged().resolve("$name.asc")
+                assertTrue(signature.exists(), "$name is not signed")
+                assertEquals(0, gpg(home, "--verify", signature.toString(), staged().resolve(name).toString()), "$name.asc does not verify")
+            }
+        } finally {
+            gpg(home, "--kill", "gpg-agent")
+            home.toFile().deleteRecursively()
+        }
     }
 }

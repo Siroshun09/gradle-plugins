@@ -25,13 +25,18 @@ abstract class VerifyPublication : DefaultTask() {
     abstract val licenses: ListProperty<License>
 
     @get:Input
-    abstract val developers: ListProperty<String>
+    abstract val developers: ListProperty<Developer>
 
     @TaskAction
     fun verify() {
         val problems = buildList {
-            if (!projectDescription.isPresent) add("description is not set." to "publication { description = \"...\" }")
-            if (!githubRepository.isPresent) add("the repository is not set." to "publication { github(\"owner/name\") }")
+            if (projectDescription.orNull.isNullOrBlank()) add("description is not set." to "publication { description = \"...\" }")
+            val repository = githubRepository.orNull
+            if (repository == null) {
+                add("the repository is not set." to "publication { github(\"owner/name\") }")
+            } else if (!OWNER_NAME.matches(repository)) {
+                add("the repository \"$repository\" is not owner/name." to "publication { github(\"owner/name\") }")
+            }
             if (licenses.get().isEmpty()) add("no license is set." to "publication { apache2() } (or mit(), gplV3(), license(name, url))")
             if (developers.get().isEmpty()) add("no developer is set." to "publication { developer(\"name\") }")
         }
@@ -41,5 +46,9 @@ abstract class VerifyPublication : DefaultTask() {
                     problems.joinToString("\n") { (problem, fix) -> "  $problem\n  Possible solution: use $fix" }
             )
         }
+    }
+
+    private companion object {
+        val OWNER_NAME = Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
     }
 }
