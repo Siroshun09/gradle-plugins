@@ -6,7 +6,7 @@ import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderConvertible
 
-/** The `tests { }` block. */
+/** The `tests { }` block. Call `junit` once per project: every call adds its own BOM and dependencies. */
 abstract class TestsExtension @Inject constructor(private val dependencies: DependencyHandler) {
 
     /** Runs the tests with JUnit Jupiter; [bom] is JUnit's BOM, which decides the versions of everything JUnit. */

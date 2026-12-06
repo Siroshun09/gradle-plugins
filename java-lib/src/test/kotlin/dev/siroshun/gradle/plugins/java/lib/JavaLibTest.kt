@@ -82,13 +82,15 @@ class JavaLibTest {
             dir.resolve("build.gradle.kts").toFile().readText() + """
 
             tasks.register("exposed") {
-                val names = configurations.apiElements.map { c -> c.allDependencies.map { it.name } }
-                doLast { println("exposed=" + names.get()) }
+                val api = configurations.apiElements.map { c -> c.allDependencies.map { it.name } }
+                val runtime = configurations.runtimeElements.map { c -> c.allDependencies.map { it.name } }
+                doLast { println("api=" + api.get() + " runtime=" + runtime.get()) }
             }
             """.trimIndent(),
         )
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "exposed")
-        assertTrue(outcome.output().contains("exposed=[annotations]"), outcome.output())
+        // On the compile classpath of consumers, but not on their runtime classpath.
+        assertTrue(outcome.output().contains("api=[annotations] runtime=[]"), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")

@@ -20,7 +20,7 @@ import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 
 /**
- * The base of every project type: applies the Java plugin and the JDK model (`jdk { }`).
+ * The base of every project type: applies the Java plugin, the JDK model (`jdk { }`) and `tests { }`.
  *
  * The default `test` task runs on the build JDK; every other JDK in `testOn(...)` gets a `testOn<N>` task
  * that `check` depends on, while `quick` runs only the default `test`.
