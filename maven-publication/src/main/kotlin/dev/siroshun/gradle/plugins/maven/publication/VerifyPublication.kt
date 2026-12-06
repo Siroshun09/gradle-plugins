@@ -7,8 +7,10 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 
 /** Checks that the POM has what Maven Central requires, before anything is uploaded. */
+@DisableCachingByDefault(because = "Only checks its inputs")
 abstract class VerifyPublication : DefaultTask() {
 
     @get:Input
