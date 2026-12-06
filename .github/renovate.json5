@@ -3,5 +3,9 @@
   extends: [
     'github>Siroshun09/renovate-config//github-actions/renovate.json5',
     'github>Siroshun09/renovate-config//java/gradle/renovate.json5'
-  ]
+  ],
+  baseBranchPatterns: [
+    'main',
+    '1.x',
+  ],
 }
