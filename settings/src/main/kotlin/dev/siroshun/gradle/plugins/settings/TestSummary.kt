@@ -5,10 +5,10 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
 /** One failed test case. */
-data class TestFailure(val test: String, val location: String, val message: String)
+internal data class TestFailure(val test: String, val location: String, val message: String)
 
 /** The aggregated result of the test suites that ran in one build. */
-data class TestSummary(
+internal data class TestSummary(
     val passed: Int,
     val failed: Int,
     val skipped: Int,

@@ -17,14 +17,6 @@ class JavaLibTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     private fun library(): SampleProject {
         val junit = junitVersion()
@@ -74,14 +66,14 @@ class JavaLibTest {
     private fun junitVersion(): String = requireNotNull(System.getProperty("testkit.junitVersion")) { "run these tests through Gradle" }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `a library builds, tests and checks with one command`(version: String, mode: BuildMode) {
         val outcome = Builds.run(library(), version, mode, "-q", "check")
         assertTrue(dir.resolve("build/test-results/test/TEST-GreeterTest.xml").toFile().exists(), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `compileOnlyApi is exposed to consumers`(version: String) {
         val project = library().file(
             "build.gradle.kts",
@@ -100,7 +92,7 @@ class JavaLibTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `junit accepts a notation too`(version: String) {
         val junit = junitVersion()
         val project = library().file(
@@ -117,7 +109,7 @@ class JavaLibTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `check fails when the publication is not described`(version: String) {
         val project = library().file(
             "build.gradle.kts",
@@ -133,7 +125,7 @@ class JavaLibTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `only the root project gets the upload tasks`(version: String) {
         val project = library()
             .file("settings.gradle.kts", "rootProject.name = \"sample\"\ninclude(\"sub\")\n")
@@ -150,14 +142,14 @@ class JavaLibTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the root project is the module of a single-module repository`(version: String) {
         val outcome = Builds.run(library(), version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "centralModules")
         assertTrue(outcome.output().contains("project sample"), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `describe tells the type and the repository`(version: String) {
         val text = Builds.run(library(), version, BuildMode.PLAIN, "-q", "describe").output()
         assertTrue("(java-lib)" in text && "https://github.com/siroshun09/sample" in text, text)

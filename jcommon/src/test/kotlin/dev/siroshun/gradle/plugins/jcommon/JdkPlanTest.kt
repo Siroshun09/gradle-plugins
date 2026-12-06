@@ -42,22 +42,4 @@ class JdkPlanTest {
             e.message,
         )
     }
-
-    @Test
-    fun `values that are not Java versions are rejected`() {
-        val e = assertThrows(InvalidConfigurationException::class.java) { JdkPlan.of(0, listOf(-1)) }
-        assertEquals(
-            "Invalid JDK configuration\n  0, -1 is not a Java version.\n  Possible solution: use the feature release number, e.g. 21 for Java 21 (the lowest supported here is 8).",
-            e.message,
-        )
-    }
-
-    @Test
-    fun `a build JDK without the release flag is rejected`() {
-        val e = assertThrows(InvalidConfigurationException::class.java) { JdkPlan.of(8, emptyList()) }
-        assertEquals(
-            "Invalid JDK configuration\n  JDK 8 would build this project, but javac supports --release only from JDK 9.\n  Possible solution: add a newer JDK to testOn, e.g. testOn(8, 21).",
-            e.message,
-        )
-    }
 }

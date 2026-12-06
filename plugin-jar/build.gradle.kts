@@ -22,7 +22,3 @@ dependencies {
     api(projects.gradlePluginsJcommon)
     implementation(libs.shadow)
 }
-
-kotlin {
-    jvmToolchain(21)
-}

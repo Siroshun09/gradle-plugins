@@ -22,14 +22,6 @@ class SummaryTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> = versions().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
-
     // A task that writes a JUnit XML report, standing in for the Test task (no dependency download needed).
     private fun project(failures: Int = 0, passed: Int = 3): SampleProject {
         val cases = (1..passed).joinToString("") { """<testcase name="ok$it" classname="a.FooTest" time="0.01"/>""" } +
@@ -56,14 +48,14 @@ class SummaryTest {
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `a successful build prints one line`(version: String, mode: BuildMode) {
         val outcome = Builds.run(project(), version, mode, "-q", "fakeTest")
         assertEquals(listOf("OK test: 3 passed, 0 failed, 0 skipped (0.50s)"), outcome.lines())
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `a failed build shows the failing test with expected and actual`(version: String, mode: BuildMode) {
         val outcome = Builds.runAndFail(project(failures = 1), version, mode, "-q", "fakeTest")
         assertTrue(outcome.output().contains("FAIL test: 3 passed, 1 failed, 0 skipped (0.50s)"), outcome.output())
@@ -73,7 +65,7 @@ class SummaryTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `more than ten failures are counted instead of listed`(version: String) {
         val outcome = Builds.runAndFail(project(failures = 12), version, BuildMode.PLAIN, "-q", "fakeTest")
         assertTrue(outcome.output().contains("... and 2 more failures"), outcome.output())
@@ -81,7 +73,7 @@ class SummaryTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `reports from an earlier run are not counted`(version: String) {
         val stale = dir.resolve("build/test-results/test/TEST-a.OldTest.xml")
         Files.createDirectories(stale.parent)
@@ -94,7 +86,7 @@ class SummaryTest {
     // With the configuration cache reused, the plugin is not applied again: whatever it remembered at
     // configuration time must not decide which reports belong to this build.
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a report from the previous build is not counted when the configuration cache is reused`(version: String) {
         val project = project().file(
             "build.gradle.kts",
@@ -122,7 +114,7 @@ class SummaryTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `summary json is written`(version: String) {
         Builds.runAndFail(project(failures = 1), version, BuildMode.PLAIN, "-q", "fakeTest")
         val json = dir.resolve("build/reports/summary/summary.json").readText()
@@ -131,7 +123,7 @@ class SummaryTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a build without tests prints nothing`(version: String) {
         val project = SampleProject(dir)
             .file("settings.gradle.kts", "plugins { id(\"dev.siroshun.gradle.plugins.settings\") }\n")

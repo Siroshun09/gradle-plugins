@@ -28,14 +28,6 @@ class PortalTest {
     private var server: HttpServer? = null
     private val requests = CopyOnWriteArrayList<String>()
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            versions().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     @AfterEach
     fun stop() {
@@ -129,7 +121,7 @@ class PortalTest {
     )
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `the bundle holds every signed module`(version: String, mode: BuildMode) {
         ThrowawayGpgKey.create().use { key ->
             Builds.run(twoModules(), version, mode, "-q", "bundleForCentral", *key.gradleArguments().toTypedArray())
@@ -147,7 +139,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `unsigned artifacts are refused before anything is bundled`(version: String) {
         val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "bundleForCentral")
         assertTrue(outcome.output().contains("lib-1.0.0.jar is not signed."), outcome.output())
@@ -156,7 +148,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a snapshot is never uploaded, whatever the version of the project that bundles`(version: String) {
         val outcome = ThrowawayGpgKey.create().use { key ->
             Builds.runAndFail(twoModules(moduleVersion = "1.0.0-SNAPSHOT"), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://127.0.0.1:1"), *key.gradleArguments().toTypedArray())
@@ -166,7 +158,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a root that publishes is counted once, however often it is listed`(version: String) {
         val project = twoModules(listed = "\":a\"")
             .file("settings.gradle.kts", "rootProject.name = \"repo\"\ninclude(\"a\", \"b\", \"docs\")\n")
@@ -184,7 +176,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a listed module that does not publish is reported`(version: String) {
         val outcome = ThrowawayGpgKey.create().use { key ->
             Builds.runAndFail(twoModules(listed = "\":a\", \":docs\""), version, BuildMode.PLAIN, "-q", "bundleForCentral", *key.gradleArguments().toTypedArray())
@@ -194,14 +186,14 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `-Prelease=false is not a release`(version: String) {
         val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease=false")
         assertTrue(outcome.output().contains("Possible solution: run it with -Prelease."), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a URL that is not https is refused, also when its user name looks local`(version: String) {
         ThrowawayGpgKey.create().use { key ->
             listOf("http://central.example.com", "http://localhost:1@evil.example").forEach { url ->
@@ -215,7 +207,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `an upload the Portal does not accept is not blamed on the credentials`(version: String) {
         val url = portal(listOf("PUBLISHED"), uploadStatus = 400)
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -226,14 +218,14 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `an upload needs an explicit release`(version: String) {
         val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal")
         assertTrue(outcome.output().contains("Possible solution: run it with -Prelease."), outcome.output())
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `a signed single module is uploaded and the validation is awaited`(version: String, mode: BuildMode) {
         val url = portal(listOf("PENDING", "VALIDATING", "PUBLISHING", "PUBLISHED"))
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -246,7 +238,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a rejected deployment fails the build with the Portal's reasons`(version: String) {
         val url = portal(listOf("VALIDATING", "FAILED"))
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -257,7 +249,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `refused credentials are reported with the Portal's answer`(version: String) {
         val url = portal(listOf("PUBLISHED"), uploadStatus = 401)
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -268,7 +260,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `missing credentials say which properties to set`(version: String) {
         val outcome = ThrowawayGpgKey.create().use { key ->
             Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease", *key.gradleArguments().toTypedArray())
@@ -277,7 +269,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `without a publishing type the Portal's default is done at VALIDATED`(version: String) {
         val url = portal(listOf("VALIDATING", "VALIDATED"))
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -288,7 +280,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a transient answer while waiting does not fail an accepted upload`(version: String) {
         val url = portal(listOf("HTTP503", "HTTP429", "VALIDATING", "PUBLISHED"))
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -298,7 +290,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a status request the Portal refuses fails at once with its answer`(version: String) {
         val url = portal(listOf("HTTP404"))
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -308,7 +300,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a deployment that never finishes validating ends with where to look`(version: String) {
         val url = portal(listOf("VALIDATING"))
         val outcome = ThrowawayGpgKey.create().use { key ->
@@ -319,7 +311,7 @@ class PortalTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `an unknown -Prelease value is not taken as a release`(version: String) {
         val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease=0")
         assertTrue(outcome.output().contains("Unknown value of -Prelease"), outcome.output())

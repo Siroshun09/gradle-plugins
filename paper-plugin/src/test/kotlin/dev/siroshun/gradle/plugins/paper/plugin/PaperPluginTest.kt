@@ -23,14 +23,6 @@ class PaperPluginTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     private fun plugin(descriptor: String = "name: Sample\nversion: \${projectVersion}\napi-version: \"\${minecraftVersion}\"\n", block: String = ""): SampleProject {
         val repo = dir.resolve("stub-repo")
@@ -58,7 +50,7 @@ class PaperPluginTest {
     private fun entries(jar: Path): Set<String> = ZipFile(jar.toFile()).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `the plugin jar has the descriptor filled in and the dependencies, but not Paper`(version: String, mode: BuildMode) {
         Builds.run(plugin(), version, mode, "-q", "build")
         val jar = dir.resolve("build/libs/sample-1.2.3.jar")
@@ -70,14 +62,14 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the jar name can be set`(version: String) {
         Builds.run(plugin(block = "paperPlugin { jarName = \"Sample-\${project.version}-paper\" }"), version, BuildMode.PLAIN, "-q", "shadowJar")
         assertTrue(Files.exists(dir.resolve("build/libs/Sample-1.2.3-paper.jar")))
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `paper-plugin descriptor is the one verified when chosen`(version: String) {
         val project = plugin(block = "paperPlugin { paperDescriptor() }")
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
@@ -85,7 +77,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `an unknown placeholder fails the build naming it`(version: String) {
         val project = plugin(descriptor = "name: Sample\nversion: \${projectVersion}\nmain: \${mainClass}\n")
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "processResources")
@@ -93,7 +85,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the repository of Paper is added`(version: String) {
         val project = plugin(block = "tasks.register(\"show\") { doLast { println(repositories.map { (it as MavenArtifactRepository).url }) } }")
         val outcome = Builds.run(project, version, BuildMode.PLAIN, "-q", "show")
@@ -101,7 +93,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `backslashes and non-ASCII text in the descriptor are kept`(version: String) {
         val project = plugin(descriptor = "name: Sample\nversion: \${projectVersion}\ndescription: \"日本語 C:\\temp\"\n")
         Builds.run(project, version, BuildMode.PLAIN, "-q", "processResources")
@@ -112,7 +104,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `switching to the paper descriptor is picked up`(version: String) {
         val project = plugin(block = "paperPlugin { paperDescriptor() }").file("src/main/resources/paper-plugin.yml", "version: \${projectVersion}\n")
         Builds.run(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
@@ -120,7 +112,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a missing resources directory is reported as a missing descriptor`(version: String) {
         val project = plugin()
         Files.delete(dir.resolve("src/main/resources/plugin.yml"))
@@ -130,7 +122,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a Paper API without a version is refused`(version: String) {
         val project = plugin(block = "paperPlugin { paper(\"io.papermc.paper:paper-api\") }")
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "processResources")
@@ -138,7 +130,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `runServer takes the Minecraft version from Paper`(version: String) {
         val project = plugin(
             block = "tasks.register(\"show\") { val v = tasks.named<xyz.jpenilla.runpaper.task.RunServer>(\"runServer\").flatMap { it.version }; doLast { println(\"version=\" + v.get()) } }",
@@ -147,7 +139,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `LuckPerms is downloaded for runServer only when asked`(version: String) {
         val without = Builds.run(plugin(), version, BuildMode.PLAIN, "runServer", "--dry-run").output()
         assertTrue(":downloadLuckPerms" !in without, without)
@@ -156,7 +148,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the latest LuckPerms is downloaded once per version and kept when offline`(version: String) {
         var jarContent = "v1"
         var metadataOk = true
@@ -207,7 +199,7 @@ class PaperPluginTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `describe tells it is a Paper plugin`(version: String) {
         assertTrue("(paper-plugin)" in Builds.run(plugin(), version, BuildMode.PLAIN, "-q", "describe").output())
     }

@@ -21,14 +21,6 @@ class FixTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-
-        @JvmStatic
-        fun matrix(): List<Arguments> =
-            GradleVersions.all().flatMap { v -> BuildMode.entries.map { m -> Arguments.of(v, m) } }
-    }
 
     private val messy = """
         import java.util.List;
@@ -68,7 +60,7 @@ class FixTest {
         .file("scripts/B.java", messy)
 
     @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `fix cleans the imports and whitespace, then check passes`(version: String, mode: BuildMode) {
         val project = project()
 
@@ -86,7 +78,7 @@ class FixTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `fix converts CRLF to LF`(version: String) {
         val project = project().file("src/main/java/A.java", fixed.replace("\n", "\r\n") + "\r\n")
         Builds.run(project, version, BuildMode.PLAIN, "-q", "fix")
@@ -94,7 +86,7 @@ class FixTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `check fails on drift and quick does not run the fixes`(version: String) {
         val outcome = Builds.runAndFail(project(), version, BuildMode.PLAIN, "-q", "check", "-x", "compileJava")
         assertTrue(outcome.output().contains("spotlessJava"), outcome.output())

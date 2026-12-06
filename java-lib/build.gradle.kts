@@ -20,9 +20,7 @@ plugins {
 }
 
 gradlePlugin {
-    setupPlugin(project.group, "java-lib", "Siro's Gradle shared build logic, for a Java library.") {
-        implementationClass = "dev.siroshun.gradle.plugins.java.lib.JavaLibPlugin"
-    }
+    setupPlugin(project.group, "java-lib", "Siro's Gradle shared build logic, for a Java library.")
 }
 
 dependencies {
@@ -33,8 +31,4 @@ dependencies {
 
 tasks.test {
     systemProperty("testkit.junitVersion", libs.versions.junit.get())
-}
-
-kotlin {
-    jvmToolchain(21)
 }

@@ -20,10 +20,6 @@ class PaperNmsTest {
     @TempDir
     lateinit var dir: Path
 
-    companion object {
-        @JvmStatic
-        fun versions(): List<String> = GradleVersions.all()
-    }
 
     private fun plugin(block: String, paper: String = "paperPlugin { paper(\"io.papermc.paper:paper-api:26.3.build.273-stable\") }"): SampleProject =
         SampleProject(dir)
@@ -47,7 +43,7 @@ class PaperNmsTest {
             )
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the server is in the plugin by default and in the tests only when asked`(version: String) {
         val default = Builds.run(plugin(""), version, BuildMode.PLAIN, "-q", "show").lines().single { it.startsWith("server=") }
         assertEquals("server=[compileOnly, testImplementation]", default)
@@ -56,7 +52,7 @@ class PaperNmsTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `a missing Paper version is reported`(version: String) {
         val outcome = Builds.runAndFail(plugin("", paper = ""), version, BuildMode.PLAIN, "-q", "help")
         assertTrue("call paper(...) in paperPlugin { }" in outcome.output(), outcome.output())

@@ -20,9 +20,7 @@ plugins {
 }
 
 gradlePlugin {
-    setupPlugin(project.group, "paper-plugin", "Siro's Gradle shared build logic, for a Paper / Folia plugin.") {
-        implementationClass = "dev.siroshun.gradle.plugins.paper.plugin.PaperPluginPlugin"
-    }
+    setupPlugin(project.group, "paper-plugin", "Siro's Gradle shared build logic, for a Paper / Folia plugin.")
 }
 
 repositories {
@@ -35,8 +33,4 @@ repositories {
 dependencies {
     api(projects.gradlePluginsPluginJar)
     implementation(libs.run.task)
-}
-
-kotlin {
-    jvmToolchain(21)
 }

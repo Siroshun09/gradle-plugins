@@ -9,6 +9,12 @@ repositories {
     mavenCentral()
 }
 
+// The plugins run on Gradle with Java 21 or later, and are compiled for it.
+// Kotlin follows the Java toolchain.
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
 publishing {
     publications.withType(MavenPublication::class).configureEach {
         pom {

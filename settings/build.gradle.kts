@@ -20,15 +20,9 @@ plugins {
 }
 
 gradlePlugin {
-    setupPlugin(project.group, "settings", "Siro's Gradle shared build logic, for settings.gradle(.kts): the build summary and shared defaults.") {
-        implementationClass = "dev.siroshun.gradle.plugins.settings.SettingsPlugin"
-    }
+    setupPlugin(project.group, "settings", "Siro's Gradle shared build logic, for settings.gradle(.kts): the build summary and shared defaults.")
 }
 
 tasks.test {
     systemProperty("testkit.junitVersion", libs.versions.junit.get())
-}
-
-kotlin {
-    jvmToolchain(21)
 }
