@@ -60,15 +60,8 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
         // cannot be ordered from here, so they may run first.)
         val allowed = target.tasks.register("checkUploadAllowed") {
             group = "verification"
-            description = "Fails unless this is a release build (-Prelease or CI) of a non-snapshot version."
+            description = "Fails unless this is a release build (-Prelease or CI)."
             doLast {
-                if (version.get().endsWith("-SNAPSHOT")) {
-                    throw GradleException(
-                        "Snapshots cannot be uploaded to the Central Portal\n" +
-                            "  The version is ${version.get()}.\n" +
-                            "  Possible solution: release a version without -SNAPSHOT."
-                    )
-                }
                 val isRelease = when (val value = release.orNull) {
                     null -> false
                     "", "true" -> true

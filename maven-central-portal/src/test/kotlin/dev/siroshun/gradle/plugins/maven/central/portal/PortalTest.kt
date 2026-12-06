@@ -157,7 +157,7 @@ class PortalTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
-    fun `a snapshot module is refused even when the project that bundles has no version`(version: String) {
+    fun `a snapshot is never uploaded, whatever the version of the project that bundles`(version: String) {
         val outcome = ThrowawayGpgKey.create().use { key ->
             Builds.runAndFail(twoModules(moduleVersion = "1.0.0-SNAPSHOT"), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://127.0.0.1:1"), *key.gradleArguments().toTypedArray())
         }
@@ -184,11 +184,13 @@ class PortalTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
-    fun `a URL that is not https is refused`(version: String) {
-        val outcome = ThrowawayGpgKey.create().use { key ->
-            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://central.example.com"), *key.gradleArguments().toTypedArray())
+    fun `a URL that is not https is refused, also when its user name looks local`(version: String) {
+        ThrowawayGpgKey.create().use { key ->
+            listOf("http://central.example.com", "http://localhost:1@evil.example").forEach { url ->
+                val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload(url), *key.gradleArguments().toTypedArray())
+                assertTrue(outcome.output().contains("The Central Portal URL is not https"), "$url:\n${outcome.output()}")
+            }
         }
-        assertTrue(outcome.output().contains("The Central Portal URL is not https"), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
@@ -207,14 +209,6 @@ class PortalTest {
     fun `an upload needs an explicit release`(version: String) {
         val outcome = Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal")
         assertTrue(outcome.output().contains("Possible solution: run it with -Prelease."), outcome.output())
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
-    fun `a snapshot is never uploaded`(version: String) {
-        val outcome = Builds.runAndFail(singleModule("1.0.0-SNAPSHOT"), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", "-Prelease")
-        assertTrue(outcome.output().contains("Snapshots cannot be uploaded to the Central Portal"), outcome.output())
-        assertFalse(dir.resolve("build/central").toFile().exists(), "something was bundled for a snapshot")
     }
 
     @ParameterizedTest(name = "{0} {1}")
@@ -301,15 +295,6 @@ class PortalTest {
         }
         assertTrue(outcome.output().contains("Deployment deployment-1 is still VALIDATING"), outcome.output())
         assertTrue(outcome.output().contains("the upload was accepted"), outcome.output())
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
-    fun `a URL whose host is not local is refused even with a local looking user name`(version: String) {
-        val outcome = ThrowawayGpgKey.create().use { key ->
-            Builds.runAndFail(singleModule(), version, BuildMode.PLAIN, "-q", "uploadToMavenCentralPortal", *upload("http://localhost:1@evil.example"), *key.gradleArguments().toTypedArray())
-        }
-        assertTrue(outcome.output().contains("The Central Portal URL is not https"), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
