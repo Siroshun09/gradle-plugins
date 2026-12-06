@@ -73,11 +73,8 @@ abstract class JCommonPlugin : Plugin<Project> {
         }
     }
 
-    // `fix` applies deterministic fixes and `check` verifies them. Nothing here changes line breaks, so that
-    // no full formatter's layout is imposed on a project. The Spotless setup is owned by this plugin: a project
-    // that configures Spotless itself must not apply the same formats.
-    // Spotless resolves google-java-format from the project's repositories, so a project needs a repository that
-    // serves Maven Central. The plugin does not add one: with repositories declared in settings, a project
+    // Nothing here changes how lines are wrapped (no full formatter), and the Spotless setup is owned by this plugin.
+    // It does not add a repository for google-java-format: with repositories declared in settings, a project
     // repository would be rejected.
     private fun configureFix(target: Project) {
         target.plugins.apply(SpotlessPlugin::class.java)

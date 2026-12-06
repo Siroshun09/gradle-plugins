@@ -20,7 +20,7 @@ jdk { release = 21; testOn(21, 25) }
 
 `release` is passed to javac as `--release`. The tests run on the build JDK (`max(release, testOn)`); every other JDK in `testOn` gets a `testOn<N>` task that `check` depends on. `quick` runs only the default `test`.
 
-`fix` applies the deterministic fixes: unused imports are removed, imports are ordered like IntelliJ's default (others, `javax`/`java`, static), trailing whitespace is trimmed and files end with a newline. `check` verifies them, so a build fails on import-order or whitespace drift; run `./gradlew fix`. Line breaks are never changed. The fixes use Spotless, which downloads google-java-format from the project's repositories, so the project must declare a repository such as `mavenCentral()`.
+`fix` applies the deterministic fixes: unused imports are removed, imports are ordered like IntelliJ's default (others, `javax`/`java`, static), trailing whitespace is trimmed and files end with a newline. `check` verifies them, so a build fails on import-order or whitespace drift; run `./gradlew fix`. Lines are never re-wrapped, and files use LF line endings. The fixes use Spotless, which downloads google-java-format from the project's repositories, so the project must declare a repository such as `mavenCentral()`.
 
 ### maven-publication
 

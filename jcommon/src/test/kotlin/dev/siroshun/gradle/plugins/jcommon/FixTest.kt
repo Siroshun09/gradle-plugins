@@ -95,17 +95,10 @@ class FixTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
-    fun `check fails on drift`(version: String) {
+    fun `check fails on drift and quick does not run the fixes`(version: String) {
         val outcome = Builds.runAndFail(project(), version, BuildMode.PLAIN, "-q", "check", "-x", "compileJava")
         assertTrue(outcome.output().contains("spotlessJava"), outcome.output())
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("versions")
-    fun `check enforces the fixes and quick does not`(version: String) {
-        val check = Builds.run(project(), version, BuildMode.PLAIN, "check", "--dry-run").output()
         val quick = Builds.run(project(), version, BuildMode.PLAIN, "quick", "--dry-run").output()
-        assertTrue(":spotlessCheck SKIPPED" in check, check)
         assertTrue("spotless" !in quick, quick)
     }
 }
