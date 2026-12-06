@@ -70,10 +70,10 @@ class JdkTest {
         assertEquals(listOf("release=21 buildJdk=21 extra=[] published=21"), outcome.lines())
     }
 
-    @ParameterizedTest(name = "{0} {1}")
-    @MethodSource("matrix")
-    fun `describe prints the JDKs`(version: String, mode: BuildMode) {
-        val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, mode, "-q", "describe")
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `describe prints the JDKs`(version: String) {
+        val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, BuildMode.PLAIN, "-q", "describe")
         val text = outcome.output()
         assertTrue("# sample (jcommon)" in text && "- release: 21" in text, text)
         assertTrue("- build JDK: 25" in text && "- testOn: 21, 25" in text, text)

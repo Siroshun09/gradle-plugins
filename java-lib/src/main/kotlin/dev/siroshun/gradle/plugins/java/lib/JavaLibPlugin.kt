@@ -23,8 +23,7 @@ abstract class JavaLibPlugin : Plugin<Project> {
         val publication = target.extensions.getByType(PublicationExtension::class.java)
         target.tasks.named("describe", Describe::class.java) {
             type.set("java-lib")
-            facts.add(publication.githubRepository.map { "publishes to Maven Central: https://github.com/$it" }
-                .orElse("publishes to Maven Central: not configured (publication { })"))
+            facts.addAll(publication.githubRepository.map { listOf("GitHub: https://github.com/$it") }.orElse(emptyList()))
         }
         if (target.path == ":") {
             target.plugins.apply(MavenCentralPortalPlugin::class.java)
