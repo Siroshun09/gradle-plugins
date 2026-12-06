@@ -168,7 +168,9 @@ class PublicationTest {
             } catch (e: java.io.IOException) {
                 -1
             }
-            assumeTrue(generated == 0, "gpg is not available here")
+            // Skipped only when gpg is not installed; if it is installed, failing to make a key is a failure.
+            assumeTrue(generated != -1, "gpg is not installed here")
+            assertEquals(0, generated, "gpg could not generate a throwaway key")
 
             Builds.run(
                 project(complete), version, mode, "-q", "publishAllPublicationsToStagingRepository",
