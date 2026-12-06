@@ -6,7 +6,7 @@ Version 2 is a rewrite: the plugins hold the conventions, your repository holds 
 
 | v1 | v2 |
 | --- | --- |
-| `jcommon` + `maven-publication` + `maven-central-portal` (a library) | `java-lib` (`publication { }` is part of it; the root also gets `maven-central-portal`) |
+| `jcommon` + `maven-publication` + `maven-central-portal` (a library) | `java-lib` (`publication { }` is part of it; a root that applies `java-lib` also gets `maven-central-portal`; a root that only lists the modules applies it itself) |
 | `jcommon` for a module that is not published | `jcommon` |
 | `jcommon` + `bundler` + `run-paper` (a Paper plugin) | `paper-plugin` (`paper-nms` when it uses the server's internals; `paperweight-userdev` is applied by it) |
 | `jcommon` + `bundler` + `run-velocity` (a Velocity plugin) | `velocity-plugin` |
@@ -23,10 +23,10 @@ Version 2 is a rewrite: the plugins hold the conventions, your repository holds 
 | `jcommon { commonRepositories { ... } }` | `repositories { ... }` in the project. `mavenCentral()` is no longer added: declare it (in the project for Paper / Velocity plugins, otherwise also possible in `settings.gradle.kts`) |
 | `jcommon { commonDependencies { ... } }` | `dependencies { ... }` |
 | `jcommon { jarTask { ... } }`, `javadocTask { ... }` | `tasks.jar { ... }`, `tasks.javadoc { ... }` (the plugin jar is the shadow jar, which inherits the manifest of `jar`) |
-| `bundler { copyToRootBuildDirectory("X-${project.version}") }` | `paperPlugin { jarName = "X-${project.version}" }` (or `velocityPlugin`); the jar is also copied to the root project's `build/libs` |
+| `bundler { copyToRootBuildDirectory("X-${project.version}") }` | `paperPlugin { jarName = "X-${project.version}" }` (or `velocityPlugin`); the jar is also copied to the `build/libs` next to `settings.gradle.kts` (use a different `jarName` per module) |
 | `bundler { replacePluginVersionForBukkit(version) }` | nothing: `${projectVersion}` and (Paper) `${minecraftVersion}` in `plugin.yml` / `paper-plugin.yml` / `velocity-plugin.json` are replaced. Rename other placeholders (`${apiVersion}`) to `${minecraftVersion}` |
 | `runServer { minecraftVersion(...) }`, `downloadPlugins { url(LuckPerms) }` | `paper(...)` sets it; `paperPlugin { runWithLuckPerms() }` runs the latest LuckPerms |
-| `alias(libs.plugins.paperweight.userdev)` + `paperweight.paperDevBundle(...)` | `paper-nms` (the dev bundle is the Paper version); `paperNms { inTestsOnly() }`, `mojangProduction()`, `folia(libs.versions.folia)` |
+| `alias(libs.plugins.paperweight.userdev)` + `paperweight.paperDevBundle(...)` | `paper-nms` (the dev bundle is the Paper version); `paperNms { inTestsOnly() }`, `folia(libs.versions.folia)`; `reobfArtifactConfiguration = MOJANG_PRODUCTION` is paperweight-userdev's default now, so drop it |
 | `mavenPublication { description(...); apacheLicense(); developer("x"); github("o/n"); localRepository(...) }` | `publication { description = "..."; apache2(); developer("x"); github("o/n") }` (no repository to configure) |
 | `mavenCentralPortal { stagingDirectory = ... }` | nothing; a multi-module root lists its modules: `centralPortal { modules(":a", ":b") }` |
 

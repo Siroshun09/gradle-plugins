@@ -265,5 +265,7 @@ class PaperPluginTest {
         Builds.run(project, version, BuildMode.PLAIN, "-q", "assemble")
         assertTrue(Files.exists(dir.resolve("build/libs/Mod-1.0.jar")))
         assertTrue(Files.exists(dir.resolve("mod/build/libs/Mod-1.0.jar")))
+        Builds.run(project, version, BuildMode.PLAIN, "-q", ":mod:clean")
+        assertTrue(!Files.exists(dir.resolve("build/libs/Mod-1.0.jar")))
     }
 }

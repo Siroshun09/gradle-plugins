@@ -1,5 +1,6 @@
 package dev.siroshun.gradle.plugins.velocity.plugin
 
+import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
 import javax.inject.Inject
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.artifacts.dsl.DependencyHandler
@@ -28,13 +29,6 @@ abstract class VelocityPluginExtension @Inject constructor(private val dependenc
     fun velocity(api: Provider<MinimalExternalModuleDependency>) {
         dependencies.add("compileOnly", api)
         dependencies.add("testImplementation", api)
-        velocityVersion = api.map { dependency ->
-            val constraint = dependency.versionConstraint
-            listOf(constraint.requiredVersion, constraint.strictVersion, constraint.preferredVersion)
-                .firstOrNull { it.isNotEmpty() } ?: throw IllegalArgumentException(
-                "Invalid Velocity API version\n  $dependency has no fixed version.\n" +
-                    "  Possible solution: give the catalog entry one version, e.g. velocity-api = { module = \"com.velocitypowered:velocity-api\", version = \"4.3.1\" }."
-            )
-        }
+        velocityVersion = api.map { PluginJar.fixedVersion(it, "Velocity API", "velocity-api = { module = \"com.velocitypowered:velocity-api\", version = \"3.4.0-SNAPSHOT\" }") }
     }
 }

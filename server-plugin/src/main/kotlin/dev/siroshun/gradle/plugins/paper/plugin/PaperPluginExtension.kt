@@ -1,7 +1,7 @@
 package dev.siroshun.gradle.plugins.paper.plugin
 
+import dev.siroshun.gradle.plugins.plugin.jar.PluginJar
 import javax.inject.Inject
-import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.provider.Property
@@ -50,9 +50,7 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
         project.dependencies.add("testImplementation", api)
         setVersion(
             api.map {
-                val constraint = it.versionConstraint
-                listOf(constraint.requiredVersion, constraint.strictVersion, constraint.preferredVersion)
-                    .firstOrNull { v -> v.isNotEmpty() } ?: throw noVersion(it.toString())
+                PluginJar.fixedVersion(it, "Paper API", "paper = { module = \"io.papermc.paper:paper-api\", version = \"26.3.build.273-stable\" }")
             }
         )
     }
@@ -68,7 +66,3 @@ abstract class PaperPluginExtension @Inject constructor(private val project: Pro
     }
 }
 
-private fun noVersion(api: String) = GradleException(
-    "Invalid Paper API version\n  $api has no fixed version to derive the Minecraft version from.\n" +
-        "  Possible solution: give the catalog entry one version, e.g. paper = { module = \"io.papermc.paper:paper-api\", version = \"26.3.build.273-stable\" }."
-)

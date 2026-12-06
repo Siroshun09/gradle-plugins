@@ -113,7 +113,7 @@ paperPlugin {
 }
 ```
 
-`paperPlugin.minecraftVersion` can be read (e.g. for a jar name). In a multi-module build every module's plugin jar is also copied to the root project's `build/libs`, where a CI run picks them up.
+`paperPlugin.minecraftVersion` can be read (e.g. for a jar name). In a multi-module build every module's plugin jar is also copied to the `build/libs` next to `settings.gradle.kts`, where a CI run picks them up (so `jarName` must differ between modules, and a module's `clean` removes its copy).
 
 `run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API.
 
@@ -129,15 +129,14 @@ Plugin for a Paper plugin that uses the server's internals (NMS): `paper-plugin`
 plugins { id("dev.siroshun.gradle.plugins.paper-nms") }   // instead of paper-plugin
 paperPlugin { paper(libs.paper) }
 paperNms { inTestsOnly() }      // optional: the server's internals in the tests only
-// paperNms { mojangProduction() } // optional: the jar keeps Mojang's names (paperweight's MOJANG_PRODUCTION)
-// paperNms { folia(libs.versions.folia) } // optional: Folia's internals (the dev bundle of that Folia version)
+// paperNms { folia(libs.versions.folia) } // optional: Folia's internals (the dev bundle of that Folia version); paper(...) is still needed and runServer still runs Paper
 ```
 
 paperweight is applied after the build script is evaluated (run-paper resolves the dev bundle at configuration time, so even `help` downloads it the first time), so its `paperweight { }` block and tasks such as `reobfJar` do not exist in the script: configure them with `plugins.withId("io.papermc.paperweight.userdev") { ... }`.
 
 ### velocity-plugin
 
-Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 25), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced). `run-velocity` is applied by this plugin (do not apply it yourself): `runVelocity` runs the Velocity API version given to `velocity(...)`.
+Plugin for a Velocity plugin (v2): like `paper-plugin` (`jdk.release` defaults to 25), with `velocityPlugin { velocity(libs.velocity.api) }` and `velocity-plugin.json` (`${projectVersion}` is replaced). `run-velocity` is applied by this plugin (do not apply it yourself): `runVelocity` runs the Velocity API version given to `velocity(...)` (`runVelocity { version = ... }` overrides it).
 
 ```kotlin
 plugins { id("dev.siroshun.gradle.plugins.velocity-plugin") }

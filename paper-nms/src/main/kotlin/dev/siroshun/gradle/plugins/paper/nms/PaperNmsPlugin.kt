@@ -3,7 +3,6 @@ package dev.siroshun.gradle.plugins.paper.nms
 import dev.siroshun.gradle.plugins.paper.plugin.PaperPluginExtension
 import dev.siroshun.gradle.plugins.paper.plugin.PaperPluginPlugin
 import io.papermc.paperweight.userdev.PaperweightUser
-import io.papermc.paperweight.userdev.ReobfArtifactConfiguration
 import io.papermc.paperweight.userdev.PaperweightUserDependenciesExtension
 import io.papermc.paperweight.userdev.PaperweightUserExtension
 import org.gradle.api.GradleException
@@ -35,10 +34,6 @@ abstract class PaperNmsPlugin : Plugin<Project> {
             plugins.apply(PaperweightUser::class.java)
             val bundles = dependencies.extensions.getByType(PaperweightUserDependenciesExtension::class.java)
             extension.folia?.let { bundles.foliaDevBundle(it) } ?: bundles.paperDevBundle(version)
-            if (extension.mojangProduction) {
-                extensions.getByType(PaperweightUserExtension::class.java)
-                    .reobfArtifactConfiguration.set(ReobfArtifactConfiguration.MOJANG_PRODUCTION)
-            }
             if (extension.testsOnly) {
                 extensions.getByType(PaperweightUserExtension::class.java)
                     .addServerDependencyTo.set(setOf(configurations.getByName("testImplementation")))

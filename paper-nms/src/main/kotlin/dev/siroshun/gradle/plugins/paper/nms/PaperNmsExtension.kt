@@ -14,16 +14,8 @@ abstract class PaperNmsExtension {
     internal var testsOnly = false
         private set
 
-    internal var mojangProduction = false
-        private set
-
     internal var folia: Provider<String>? = null
         private set
-
-    /** The jar keeps Mojang's names (what paperweight-userdev calls `MOJANG_PRODUCTION`) instead of being reobfuscated. */
-    fun mojangProduction() {
-        mojangProduction = true
-    }
 
     /** The server's internals are Folia's: the dev bundle of this Folia version, not of the Paper version. */
     fun folia(version: Provider<String>) {
