@@ -72,6 +72,15 @@ class JdkTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
+    fun `describe prints the JDKs`(version: String) {
+        val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, BuildMode.PLAIN, "-q", "describe")
+        val text = outcome.output()
+        assertTrue("# sample (jcommon)" in text && "- release: 21" in text, text)
+        assertTrue("- build JDK: 25" in text && "- testOn: 21, 25" in text, text)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
     fun `a missing release fails with the fix`(version: String) {
         val outcome = Builds.runAndFail(project(""), version, BuildMode.PLAIN, "-q", "show")
         assertTrue(outcome.output().contains("release is not set."), outcome.output())

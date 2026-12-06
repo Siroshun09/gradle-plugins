@@ -155,4 +155,11 @@ class JavaLibTest {
         val outcome = Builds.run(library(), version, BuildMode.PLAIN, "-q", "dependencies", "--configuration", "centralModules")
         assertTrue(outcome.output().contains("project sample"), outcome.output())
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `describe tells the type and the repository`(version: String) {
+        val text = Builds.run(library(), version, BuildMode.PLAIN, "-q", "describe").output()
+        assertTrue("(java-lib)" in text && "https://github.com/siroshun09/sample" in text, text)
+    }
 }
