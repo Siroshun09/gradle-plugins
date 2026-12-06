@@ -43,7 +43,7 @@ jdk { release = 21; testOn(21, 25) }
 
 `tests { junit(libs.junit.bom) }` adds JUnit Jupiter (versions from the BOM) and the launcher that Gradle 9 requires. The project must declare a repository (e.g. `mavenCentral()`) to resolve them.
 
-`tests { mockito(libs.mockito) }` (`mockito-core`, 5.14 or later) adds Mockito as a test dependency and as a Java agent of the test JVM (Mockito's inline mocking would attach itself otherwise, which newer JDKs warn about and will refuse).
+`tests { mockito(libs.mockito) }` adds `mockito-core` (5.14 or later) as a test dependency and as a `-javaagent` of the test JVM.
 
 ### java-lib
 

@@ -15,7 +15,7 @@ class MockitoTest {
     @TempDir
     lateinit var dir: Path
 
-    private fun project(): SampleProject = SampleProject(dir)
+    private fun project(jdk: String = "jdk { release = ${Runtime.version().feature()} }"): SampleProject = SampleProject(dir)
         .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
         .file(
             "gradle/libs.versions.toml",
@@ -29,7 +29,7 @@ class MockitoTest {
             "build.gradle.kts",
             """
             plugins { id("dev.siroshun.gradle.plugins.jcommon") }
-            jdk { release = ${Runtime.version().feature()} }
+            $jdk
             repositories { mavenCentral() }
             tests {
                 junit(libs.junit.bom)
@@ -74,10 +74,7 @@ class MockitoTest {
     @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
     fun `the tasks of testOn get the agent too`(version: String) {
         val feature = Runtime.version().feature()
-        val project = project().file(
-            "build.gradle.kts",
-            dir.resolve("build.gradle.kts").toFile().readText().replace("jdk { release = $feature }", "jdk { release = $feature; testOn($feature) }"),
-        )
+        val project = project("jdk { release = $feature; testOn($feature) }")
         Builds.run(project, version, BuildMode.PLAIN, "-q", "testOn$feature")
         assertTrue(dir.resolve("build/test-results/testOn$feature/TEST-GreeterTest.xml").toFile().readText().contains("tests=\"2\""))
     }

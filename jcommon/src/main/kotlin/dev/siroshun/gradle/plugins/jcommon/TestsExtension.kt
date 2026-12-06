@@ -24,9 +24,9 @@ abstract class TestsExtension @Inject constructor(private val project: Project) 
     }
 
     /**
-     * Tests with Mockito (5.14 or later, which can be a Java agent), loaded as a Java agent: Mockito's inline mocking
-     * attaches itself to the running JVM otherwise, which newer JDKs warn about and will refuse. [mockito] is
-     * `mockito-core`; the agent is the `mockito-core` jar of the test runtime classpath, so it is the version the tests use.
+     * Tests with `mockito-core`, which is also the `-javaagent` of the test JVM (Mockito attaches itself otherwise, which
+     * newer JDKs warn about and will refuse). The agent is the jar of the test runtime classpath, so it is the version the
+     * tests use. Needs Mockito 5.14 or later: older jars have no `Premain-Class` (checked for 5.13.0 and 5.14.0).
      */
     fun mockito(mockito: Provider<MinimalExternalModuleDependency>) {
         dependencies.add("testImplementation", mockito)
