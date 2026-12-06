@@ -91,6 +91,36 @@ class SummaryTest {
         assertEquals(listOf("OK test: 3 passed, 0 failed, 0 skipped (0.50s)"), outcome.lines())
     }
 
+    // With the configuration cache reused, the plugin is not applied again: whatever it remembered at
+    // configuration time must not decide which reports belong to this build.
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `a report from the previous build is not counted when the configuration cache is reused`(version: String) {
+        val project = project().file(
+            "build.gradle.kts",
+            """
+            tasks.register("fakeTest") {
+                val out = layout.buildDirectory.file("test-results/test/TEST-a.FooTest.xml")
+                val skip = layout.projectDirectory.file("skip")
+                doLast {
+                    if (skip.asFile.exists()) return@doLast
+                    out.get().asFile.parentFile.mkdirs()
+                    out.get().asFile.writeText(${"\"\"\""}<testsuite name="a.FooTest" tests="3" skipped="0" failures="0" errors="0" time="0.5"/>${"\"\"\""})
+                }
+            }
+            """.trimIndent(),
+        )
+        val first = Builds.run(project, version, BuildMode.CONFIGURATION_CACHE, "-q", "fakeTest")
+        assertEquals(listOf("OK test: 3 passed, 0 failed, 0 skipped (0.50s)"), first.lines())
+
+        // Builds here follow each other within milliseconds; leave more than the plugin's mtime tolerance in between.
+        Thread.sleep(500)
+        Files.writeString(dir.resolve("skip"), "")
+        val second = Builds.run(project, version, BuildMode.CONFIGURATION_CACHE, "fakeTest")
+        assertTrue(second.output().contains("Reusing configuration cache"), second.output())
+        assertTrue(!second.output().contains("OK test"), second.output())
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("versions")
     fun `summary json is written`(version: String) {

@@ -12,9 +12,8 @@ object SummaryFormat {
         if (summary.total == 0) {
             return if (buildFailure == null) emptyList() else listOf("FAIL build: $buildFailure")
         }
-        val status = if (buildFailure != null || summary.failed > 0) "FAIL" else "OK"
         val lines = mutableListOf(
-            "$status test: ${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped " +
+            "${status(summary, buildFailure)} test: ${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped " +
                 "(${"%.2f".format(java.util.Locale.ROOT, summary.seconds)}s)"
         )
         for (failure in summary.failures.take(MAX_FAILURES)) {
@@ -26,11 +25,15 @@ object SummaryFormat {
         if (more > 0) {
             lines += "  ... and $more more failures (see build/reports/tests)"
         }
+        // Tests passed but something else failed: say what, otherwise the line above reads as a test failure.
+        if (buildFailure != null && summary.failed == 0) {
+            lines += "FAIL build: $buildFailure"
+        }
         return lines
     }
 
     fun json(summary: TestSummary, buildFailure: String?): String = buildString {
-        append("{\"status\":\"").append(if (buildFailure != null || summary.failed > 0) "FAIL" else "OK").append("\",")
+        append("{\"status\":\"").append(status(summary, buildFailure)).append("\",")
         append("\"tests\":{\"passed\":${summary.passed},\"failed\":${summary.failed},\"skipped\":${summary.skipped},")
         append("\"seconds\":").append("%.3f".format(java.util.Locale.ROOT, summary.seconds)).append("},")
         append("\"buildFailure\":").append(buildFailure?.let { quote(it) } ?: "null").append(",")
@@ -40,6 +43,9 @@ object SummaryFormat {
         }
         append("]}")
     }
+
+    private fun status(summary: TestSummary, buildFailure: String?) =
+        if (buildFailure != null || summary.failed > 0) "FAIL" else "OK"
 
     private fun quote(s: String): String = buildString {
         append('"')

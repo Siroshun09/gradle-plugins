@@ -14,18 +14,6 @@ Plugin for setup project as Java project.
 
 This can configure Java version shared repositories/dependencies, and more.
 
-### aggregate-javadoc
-
-Plugin for aggregating Javadoc from subprojects.
-
-### aggregate-javadoc-collector
-
-Plugin to collect Javadoc tasks from subprojects.
-
-This needs to be applied to each subproject that you want to aggregate Javadocs.
-
-It is also necessary to apply aggregate-javadoc plugin to root project for working.
-
 ### maven-publication
 
 Plugin for setting up Maven publication.
@@ -35,6 +23,12 @@ This also have utilities of basic pom configuration.
 ### maven-central-portal
 
 Plugin for uploading artifacts to Maven Central Portal. 
+
+### settings
+
+Plugin for `settings.gradle(.kts)`.
+
+At the end of the build it prints a compact test summary (one line on success, the failing tests with their expected and actual values on failure) and writes `build/reports/summary/summary.json`.
 
 ## License
 

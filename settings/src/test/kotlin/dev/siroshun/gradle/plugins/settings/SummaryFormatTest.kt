@@ -46,6 +46,15 @@ class SummaryFormatTest {
     }
 
     @Test
+    fun `a build failure after passing tests says what failed`() {
+        val lines = SummaryFormat.lines(TestSummary(5, 0, 0, 1.0, emptyList()), "Execution failed for task ':publish'.")
+        assertEquals(
+            listOf("FAIL test: 5 passed, 0 failed, 0 skipped (1.00s)", "FAIL build: Execution failed for task ':publish'."),
+            lines,
+        )
+    }
+
+    @Test
     fun `json escapes special characters`() {
         val json = SummaryFormat.json(
             TestSummary(0, 1, 0, 1.0, listOf(TestFailure("a.T.t", "", "say \"hi\"\nnext\\"))),

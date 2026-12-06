@@ -30,9 +30,15 @@ data class TestSummary(
             for (file in files) {
                 val factory = DocumentBuilderFactory.newInstance()
                 factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                val suite = factory.newDocumentBuilder().parse(file.toFile()).documentElement
-                tests += suite.getAttribute("tests").toInt()
-                failed += suite.getAttribute("failures").toInt() + suite.getAttribute("errors").toInt()
+                // A partially written or foreign XML file must not break the summary: skip it.
+                val suite = try {
+                    factory.newDocumentBuilder().parse(file.toFile()).documentElement
+                } catch (e: Exception) {
+                    continue
+                }
+                val suiteTests = suite.getAttribute("tests").toIntOrNull() ?: continue
+                tests += suiteTests
+                failed += (suite.getAttribute("failures").toIntOrNull() ?: 0) + (suite.getAttribute("errors").toIntOrNull() ?: 0)
                 skipped += suite.getAttribute("skipped").toIntOrNull() ?: 0
                 seconds += suite.getAttribute("time").toDoubleOrNull() ?: 0.0
                 val cases = suite.getElementsByTagName("testcase")
@@ -43,7 +49,8 @@ data class TestSummary(
                     failures += TestFailure(
                         test = "$className.${case.getAttribute("name")}",
                         location = location(problem.textContent, className.substringAfterLast('.')),
-                        message = problem.getAttribute("message"),
+                        message = problem.getAttribute("message")
+                            .ifEmpty { problem.textContent.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() },
                     )
                 }
             }
@@ -55,10 +62,13 @@ data class TestSummary(
             return if (nodes.length == 0) null else nodes.item(0) as Element
         }
 
-        // The first stack frame in the test class itself, e.g. "FooTest.java:12".
-        private fun location(stackTrace: String, simpleClassName: String): String =
-            Regex("""\(([A-Za-z0-9_$]+\.java:\d+)\)""").findAll(stackTrace)
-                .map { it.groupValues[1] }
-                .firstOrNull { it.startsWith(simpleClassName) } ?: ""
+        private val FRAME = Regex("""\(([A-Za-z0-9_$]+\.(?:java|kt|groovy|scala):\d+)\)""")
+
+        // The first stack frame in the test's own source file, e.g. "FooTest.java:12" (also for FooTest$Inner).
+        internal fun location(stackTrace: String, className: String): String {
+            val outer = className.substringAfterLast('.').substringBefore('$')
+            return FRAME.findAll(stackTrace).map { it.groupValues[1] }
+                .firstOrNull { it.substringBefore('.') == outer } ?: ""
+        }
     }
 }
