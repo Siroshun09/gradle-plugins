@@ -23,6 +23,8 @@ Version 2 is a rewrite (see the plugins below); versions 1.x are on the `1.x` br
   ```
 
 - The plugins do not declare repositories for your dependencies: declare `mavenCentral()` yourself.
+- A multi-module build declares the plugins its modules apply in the root project with `apply false` (`alias(libs.plugins.javaLib) apply false`). Without it each module loads its own copy of the plugin classes, and Spotless' build service is shared between sibling classloaders, which Gradle rejects ("...loaded with another class loader").
+- A project that applies `paper-plugin` / `velocity-plugin` / `paper-nms` declares `repositories { mavenCentral() }` itself: those plugins add the PaperMC repository to the project, and Gradle then ignores repositories declared in `settings.gradle.kts` (`PREFER_PROJECT`).
 - The versions of the plugins (and of the libraries you give to `paper(...)`, `tests { junit(...) }`) live in your own version catalog.
 
 ## List of plugins
