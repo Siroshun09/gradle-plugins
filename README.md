@@ -78,6 +78,27 @@ centralPortal { modules(":api", ":io-gson") }
 
 v1's `mavenCentralPortal { }` (`stagingDirectory`, `bundledZipFile`, `publishSnapshot`) is removed.
 
+### paper-plugin
+
+Plugin for a Paper / Folia plugin (v2; replaces `bundler`): `jcommon` with `jdk.release` defaulting to 25, the Paper API, the descriptor and a jar that bundles the `implementation` dependencies.
+
+```kotlin
+plugins {
+    id("dev.siroshun.gradle.plugins.paper-plugin")
+    alias(libs.plugins.run.paper)   // applied by the repository, like paperweight-userdev
+}
+paperPlugin {
+    paper(libs.paper)               // compileOnly and test dependency; the Minecraft version is derived from it
+    // paperDescriptor()            // use paper-plugin.yml instead of plugin.yml
+    // jarName = "NoPhantom-${project.version}"
+}
+tasks.runServer { minecraftVersion(paperPlugin.minecraftVersion.get()) }
+```
+
+- `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
+- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories.
+- `jdk.release` defaults to 25 (what Paper's current API needs); set it for an older Paper API that runs on Java 21.
+
 ### settings
 
 Plugin for `settings.gradle(.kts)`.
