@@ -94,7 +94,7 @@ paperPlugin {
 }
 ```
 
-`run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API. `internals()` / `internalsInTests()` apply `paperweight-userdev` with the dev bundle of the Paper version (do not apply it yourself either).
+`run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API. `internals()` / `internalsInTests()` apply `paperweight-userdev` (do not apply it yourself either); run-paper then resolves the dev bundle at configuration time, so even `help` downloads it the first time.
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
 - The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain jar gets a `plain` classifier). The Paper repository is added to the project's repositories.

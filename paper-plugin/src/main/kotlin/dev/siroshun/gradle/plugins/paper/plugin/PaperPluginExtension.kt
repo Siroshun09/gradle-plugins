@@ -7,7 +7,6 @@ import io.papermc.paperweight.userdev.PaperweightUserExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
-import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 
@@ -21,15 +20,12 @@ import org.gradle.api.provider.Provider
  * }
  * ```
  */
-abstract class PaperPluginExtension @Inject constructor(
-    private val project: Project,
-    private val dependencies: DependencyHandler,
-) {
+abstract class PaperPluginExtension @Inject constructor(private val project: Project) {
 
     private var internalsCall: String? = null
 
     /** The version of the Paper API given to [paper]. */
-    abstract val paperVersion: Property<String>
+    private var paperVersion: Provider<String>? = null
 
     /** The Minecraft version, derived from the Paper API. It replaces `${minecraftVersion}` in the descriptor. */
     abstract val minecraftVersion: Property<String>
@@ -63,7 +59,8 @@ abstract class PaperPluginExtension @Inject constructor(
     /** Same, with a notation such as `"io.papermc.paper:paper-api:26.3.build.273-stable"`. */
     fun paper(notation: String) {
         useApi(notation)
-        setVersion(project.provider { notation.split(':').getOrNull(2)?.substringBefore('@')?.takeIf { it.isNotEmpty() } ?: throw noVersion(notation) })
+        val version = notation.split(':').getOrNull(2)?.substringBefore('@')?.takeIf { it.isNotEmpty() } ?: throw noVersion(notation)
+        setVersion(project.provider { version })
     }
 
     /**
@@ -93,19 +90,20 @@ abstract class PaperPluginExtension @Inject constructor(
                     "  Possible solution: call only one of internals() and internalsInTests()."
             )
         }
-        if (!paperVersion.isPresent) {
+        val version = paperVersion
+        if (version == null) {
             throw GradleException(
                 "Invalid paperPlugin settings\n  $call needs the Paper version.\n  Possible solution: call paper(...) before $call."
             )
         }
         internalsCall = call
         project.plugins.apply(PaperweightUser::class.java)
-        project.dependencies.extensions.getByType(PaperweightUserDependenciesExtension::class.java).paperDevBundle(paperVersion)
+        project.dependencies.extensions.getByType(PaperweightUserDependenciesExtension::class.java).paperDevBundle(version)
         return true
     }
 
     private fun setVersion(version: Provider<String>) {
-        paperVersion.set(version)
+        paperVersion = version
         minecraftVersion.set(version.map { MinecraftVersion.of(it) })
     }
 
@@ -120,7 +118,7 @@ abstract class PaperPluginExtension @Inject constructor(
     )
 
     private fun useApi(notation: Any) {
-        dependencies.add("compileOnly", notation)
-        dependencies.add("testImplementation", notation)
+        project.dependencies.add("compileOnly", notation)
+        project.dependencies.add("testImplementation", notation)
     }
 }
