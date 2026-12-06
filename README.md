@@ -45,6 +45,8 @@ jdk { release = 21; testOn(21, 25) }
 
 `tests { junit(libs.junit.bom) }` adds JUnit Jupiter (versions from the BOM) and the launcher that Gradle 9 requires. The project must declare a repository (e.g. `mavenCentral()`) to resolve them.
 
+`tests { mockito(libs.mockito) }` adds `mockito-core` (5.14 or later) as a test dependency and as a `-javaagent` of the test JVM.
+
 ### java-lib
 
 Plugin for a Java library: `jcommon`, the `api` / `compileOnlyApi` configurations, and `maven-publication` (so `publication { }` is required, and `check` fails without it). In the root project it also applies `maven-central-portal`, so a single-module repository needs nothing else. A multi-module repository whose root is not a module applies `maven-central-portal` in its root instead (see below).
