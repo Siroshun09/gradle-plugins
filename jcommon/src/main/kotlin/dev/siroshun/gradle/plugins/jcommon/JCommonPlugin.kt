@@ -1,148 +1,65 @@
 package dev.siroshun.gradle.plugins.jcommon
 
-import dev.siroshun.gradle.plugins.jcommon.dependency.CommonDependencies
+import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Configuration
-import org.gradle.api.file.ConfigurableFileCollection
-import org.gradle.api.plugins.BasePlugin
-import org.gradle.api.plugins.JavaLibraryPlugin
+import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
-import org.gradle.api.tasks.Classpath
-import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
-import org.gradle.api.tasks.javadoc.Javadoc
 import org.gradle.api.tasks.testing.Test
-import org.gradle.api.tasks.testing.logging.TestExceptionFormat
-import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.jvm.toolchain.JavaLanguageVersion
-import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.create
-import org.gradle.kotlin.dsl.newInstance
+import org.gradle.jvm.toolchain.JavaToolchainService
+import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.named
+import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
-import org.gradle.language.jvm.tasks.ProcessResources
-import org.gradle.process.CommandLineArgumentProvider
 
-const val JCOMMON_EXTENSION_NAME = "jcommon"
-
+/**
+ * The base of every project type: applies the Java plugin and the JDK model (`jdk { }`).
+ *
+ * The default `test` task runs on the build JDK; every other JDK in `testOn(...)` gets a `testOn<N>` task
+ * that `check` depends on, while `quick` runs only the default `test`.
+ */
 abstract class JCommonPlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
-        val extension = target.extensions.create<JCommonExtension>(JCOMMON_EXTENSION_NAME)
-        extension.applyDefaults()
+        target.plugins.apply(JavaPlugin::class.java)
+        val jdk = target.extensions.create("jdk", JdkExtension::class.java)
 
-        val targets = if (target.subprojects.isEmpty()) {
-            setOf(target)
-        } else {
-            target.subprojects
+        val plan = target.provider {
+            try {
+                JdkPlan.of(jdk.release.orNull, jdk.testJdks.get())
+            } catch (e: InvalidConfigurationException) {
+                throw GradleException(e.message!!)
+            }
         }
 
-        targets.forEach {
-            it.plugins.apply(JavaLibraryPlugin::class.java)
-            val mockitoAgent = it.configurations.create("mockitoAgent")
+        target.extensions.getByType<JavaPluginExtension>().toolchain.languageVersion
+            .set(plan.map { JavaLanguageVersion.of(it.buildJdk) })
+        target.tasks.withType<JavaCompile>().configureEach { options.release.set(plan.map { it.release }) }
 
-            if (target == it) {
-                it.afterEvaluate {
-                    runAfterEvaluate(it, extension, mockitoAgent)
+        target.tasks.register("quick") {
+            group = "verification"
+            description = "Compiles and runs the tests on the build JDK only."
+            dependsOn("classes", "testClasses", "test")
+        }
+
+        target.afterEvaluate {
+            val toolchains = extensions.getByType<JavaToolchainService>()
+            val defaultTest = tasks.named<Test>("test")
+            plan.get().extraTestJdks.forEach { version ->
+                val testOn = tasks.register<Test>("testOn$version") {
+                    group = "verification"
+                    description = "Runs the tests on JDK $version."
+                    testClassesDirs = defaultTest.get().testClassesDirs
+                    classpath = defaultTest.get().classpath
+                    javaLauncher.set(toolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(version)) })
+                    useJUnitPlatform()
                 }
-            } else {
-                val subExtension = it.extensions.create<JCommonExtension>(JCOMMON_EXTENSION_NAME)
-                it.afterEvaluate {
-                    mergeExtensionProperties(extension, subExtension)
-                    runAfterEvaluate(it, subExtension, mockitoAgent)
-                }
+                tasks.named("check") { dependsOn(testOn) }
             }
+            // Fail at configuration time on a wrong jdk { } block, not in the middle of a build.
+            plan.get()
         }
-
-        val buildDir = target.layout.buildDirectory
-
-        target.tasks.findByName(BasePlugin.CLEAN_TASK_NAME) ?: target.tasks.register(BasePlugin.CLEAN_TASK_NAME)
-            .configure {
-                group = BasePlugin.BUILD_GROUP
-                doLast {
-                    buildDir.get().asFile.deleteRecursively()
-                }
-            }
-    }
-
-    private fun runAfterEvaluate(
-        target: Project,
-        extension: JCommonExtension,
-        mockitoAgent: Configuration
-    ) {
-        target.extensions.configure<JavaPluginExtension> {
-            sourceCompatibility = extension.javaVersion.get()
-            targetCompatibility = extension.javaVersion.get()
-
-            toolchain {
-                languageVersion.set(JavaLanguageVersion.of(extension.javaVersion.get().ordinal + 1))
-            }
-        }
-
-        target.tasks.withType<JavaCompile>().configureEach {
-            options.encoding = extension.charset.get().name()
-            options.release.set(extension.javaVersion.get().ordinal + 1)
-        }
-
-        target.tasks.withType<ProcessResources>().configureEach {
-            filteringCharset = extension.charset.get().name()
-        }
-
-        if (!extension.disableTestConfiguration.get()) {
-            target.tasks.withType<Test>().configureEach {
-                useJUnitPlatform()
-                testLogging {
-                    events(TestLogEvent.FAILED, TestLogEvent.SKIPPED)
-                    exceptionFormat = TestExceptionFormat.FULL
-                }
-                systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
-            }
-        }
-
-        target.repositories.mavenCentral()
-
-        if (extension.commonRepositoriesAction.isPresent) {
-            extension.commonRepositoriesAction.get().execute(target.repositories)
-        }
-
-        if (extension.commonDependenciesAction.isPresent) {
-            extension.commonDependenciesAction.get().execute(CommonDependencies(target.dependencies))
-        }
-
-        if (extension.jarTaskConfigurationAction.isPresent) {
-            target.tasks.withType<Jar> {
-                extension.jarTaskConfigurationAction.get().execute(this)
-            }
-        }
-
-        if (extension.javadocTaskConfigurationAction.isPresent) {
-            target.tasks.withType<Javadoc> {
-                extension.javadocTaskConfigurationAction.get().execute(this)
-            }
-        }
-
-        if (extension.mockitoProvider.isPresent) {
-            val mockito = extension.mockitoProvider.get().get().copy()
-            mockito.isTransitive = false
-            mockitoAgent.dependencies.add(mockito)
-            mockitoAgent.resolve()
-            target.tasks.withType<Test>().configureEach {
-                dependsOn(mockitoAgent)
-                jvmArgumentProviders.add(
-                    project.objects.newInstance<JavaAgentArgumentProvider>().apply {
-                        classpath.from(mockitoAgent.asPath)
-                    }
-                )
-            }
-        }
-    }
-
-    abstract class JavaAgentArgumentProvider : CommandLineArgumentProvider {
-
-        @get:Classpath
-        abstract val classpath: ConfigurableFileCollection
-
-        override fun asArguments() = listOf("-javaagent:${classpath.singleFile.absolutePath}")
-
     }
 }
