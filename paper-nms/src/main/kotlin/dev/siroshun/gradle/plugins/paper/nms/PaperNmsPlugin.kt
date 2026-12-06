@@ -5,6 +5,8 @@ import dev.siroshun.gradle.plugins.paper.plugin.PaperPluginPlugin
 import io.papermc.paperweight.userdev.PaperweightUser
 import io.papermc.paperweight.userdev.PaperweightUserDependenciesExtension
 import io.papermc.paperweight.userdev.PaperweightUserExtension
+import org.gradle.api.GradleException
+import dev.siroshun.gradle.plugins.jcommon.Describe
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
@@ -18,12 +20,18 @@ import org.gradle.api.Project
 abstract class PaperNmsPlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
+        target.tasks.withType(Describe::class.java).configureEach { type.set("paper-nms") }
         target.plugins.apply(PaperPluginPlugin::class.java)
         val extension = target.extensions.create("paperNms", PaperNmsExtension::class.java)
         extension.testsOnly.convention(false)
 
         target.afterEvaluate {
             val version = extensions.getByType(PaperPluginExtension::class.java).paperVersion
+            if (!version.isPresent) {
+                throw GradleException(
+                    "Invalid paperPlugin settings\n  The Paper version is not set.\n  Possible solution: call paper(...) in paperPlugin { }."
+                )
+            }
             plugins.apply(PaperweightUser::class.java)
             dependencies.extensions.getByType(PaperweightUserDependenciesExtension::class.java).paperDevBundle(version)
             if (extension.testsOnly.get()) {

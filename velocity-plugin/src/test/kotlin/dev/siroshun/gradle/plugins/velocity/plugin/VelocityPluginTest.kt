@@ -75,6 +75,6 @@ class VelocityPluginTest {
         assertTrue(java.nio.file.Files.exists(dir.resolve("build/libs/Sample-custom.jar")))
         java.nio.file.Files.delete(dir.resolve("src/main/resources/velocity-plugin.json"))
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
-        assertTrue("velocity-plugin.json is not in src/main/resources" in outcome.output(), outcome.output())
+        assertTrue("velocity-plugin.json is not in the plugin jar" in outcome.output(), outcome.output())
     }
 }

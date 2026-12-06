@@ -71,10 +71,18 @@ abstract class UploadToCentralPortal : DefaultTask() {
         }
         val base = baseUrl.get().trimEnd('/')
         val uri = runCatching { URI.create(base) }.getOrNull()
-        if (uri == null || !(uri.scheme == "https" || (uri.scheme == "http" && uri.host in LOCAL_HOSTS))) {
+        val scheme = uri?.scheme?.lowercase()
+        val local = uri?.host in LOCAL_HOSTS
+        if (uri == null || !(scheme == "https" || (scheme == "http" && local))) {
             throw GradleException(
                 "The Central Portal URL is not https\n  $base would receive the credentials unencrypted.\n" +
                     "  Possible solution: use an https:// URL (or leave mavenCentralPortal.url unset)."
+            )
+        }
+        if (!local && uri.host != PORTAL_HOST) {
+            throw GradleException(
+                "The Central Portal URL is not the Portal\n  $base is not $PORTAL_HOST, so it would receive the credentials.\n" +
+                    "  Possible solution: leave mavenCentralPortal.url unset."
             )
         }
         val authorization = "Bearer " + Base64.getEncoder().encodeToString("$user:$pass".toByteArray())
@@ -135,7 +143,7 @@ abstract class UploadToCentralPortal : DefaultTask() {
         while (true) {
             var state = "UNKNOWN"
             try {
-                val request = HttpRequest.newBuilder(URI.create("$base/api/v1/publisher/status?id=$deployment"))
+                val request = HttpRequest.newBuilder(URI.create("$base/api/v1/publisher/status?id=${URLEncoder.encode(deployment, Charsets.UTF_8)}"))
                     .timeout(Duration.ofSeconds(60))
                     .header("Authorization", authorization)
                     .POST(HttpRequest.BodyPublishers.noBody())
@@ -152,7 +160,10 @@ abstract class UploadToCentralPortal : DefaultTask() {
                 failures = 0
                 state = STATE.find(response.body())?.groupValues?.get(1) ?: "UNKNOWN"
                 when {
-                    state == "FAILED" -> throw GradleException("The Central Portal rejected deployment $deployment\n  ${response.body().trim()}")
+                    state == "FAILED" -> throw GradleException(
+                        "The Central Portal rejected deployment $deployment\n  ${response.body().trim()}\n" +
+                            "  Possible solution: fix what the Portal lists, then run it again (a rejected deployment can be dropped on https://central.sonatype.com/publishing/deployments)."
+                    )
                     // With AUTOMATIC the deployment is only done when it is published; VALIDATED/PUBLISHING can still fail.
                     automatic && state == "PUBLISHED" -> return done(deployment, state)
                     !automatic && state in setOf("VALIDATED", "PUBLISHING", "PUBLISHED") -> return done(deployment, state)
@@ -183,6 +194,7 @@ abstract class UploadToCentralPortal : DefaultTask() {
         val STATE = Regex("\"deploymentState\"\\s*:\\s*\"([A-Z_]+)\"")
         val PUBLISHING_TYPES = setOf("AUTOMATIC", "USER_MANAGED")
         val LOCAL_HOSTS = setOf("127.0.0.1", "localhost")
+        const val PORTAL_HOST = "central.sonatype.com"
         const val MAX_CONSECUTIVE_FAILURES = 3
     }
 }

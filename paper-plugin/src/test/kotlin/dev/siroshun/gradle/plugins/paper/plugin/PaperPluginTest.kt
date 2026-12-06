@@ -81,7 +81,7 @@ class PaperPluginTest {
     fun `paper-plugin descriptor is the one verified when chosen`(version: String) {
         val project = plugin(block = "paperPlugin { paperDescriptor() }")
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
-        assertTrue("paper-plugin.yml is not in src/main/resources" in outcome.output(), outcome.output())
+        assertTrue("paper-plugin.yml is not in the plugin jar" in outcome.output(), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
@@ -126,7 +126,7 @@ class PaperPluginTest {
         Files.delete(dir.resolve("src/main/resources/plugin.yml"))
         Files.delete(dir.resolve("src/main/resources"))
         val outcome = Builds.runAndFail(project, version, BuildMode.PLAIN, "-q", "verifyPluginDescriptor")
-        assertTrue("plugin.yml is not in src/main/resources" in outcome.output(), outcome.output())
+        assertTrue("plugin.yml is not in the plugin jar" in outcome.output(), outcome.output())
     }
 
     @ParameterizedTest(name = "{0}")
@@ -204,5 +204,11 @@ class PaperPluginTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("versions")
+    fun `describe tells it is a Paper plugin`(version: String) {
+        assertTrue("(paper-plugin)" in Builds.run(plugin(), version, BuildMode.PLAIN, "-q", "describe").output())
     }
 }

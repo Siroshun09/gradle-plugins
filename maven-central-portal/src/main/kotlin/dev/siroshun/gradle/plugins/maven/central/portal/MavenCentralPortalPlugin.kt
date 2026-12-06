@@ -40,7 +40,8 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
             description = "Checks that the staged files are what Maven Central accepts (complete and signed)."
             // Lenient: a listed module that does not publish is reported by name of the problem, not as a variant mismatch.
             stagingDirectories.from(staging.map { it.incoming.artifactView { lenient(true) }.files })
-            declaredModules.set(target.provider { modules.get().dependencies.size })
+            // Counted here: a provider that has no value still counts in DependencySet.size.
+            declaredModules.set(target.provider { if (extension.declared) extension.declaredPaths.size else 1 })
         }
         val version = target.providers.provider { target.version.toString() }
         val bundle = target.tasks.register("bundleForCentral", Zip::class.java) {
@@ -90,7 +91,7 @@ abstract class MavenCentralPortalPlugin : Plugin<Project> {
             password.set(target.providers.gradleProperty("mavenCentralPortal.password"))
             publishingType.set(target.providers.gradleProperty("mavenCentralPortal.publishingType"))
             pollInterval.convention(Duration.ofSeconds(5))
-            validationTimeout.convention(Duration.ofMinutes(10))
+            validationTimeout.convention(Duration.ofMinutes(45))
         }
     }
 

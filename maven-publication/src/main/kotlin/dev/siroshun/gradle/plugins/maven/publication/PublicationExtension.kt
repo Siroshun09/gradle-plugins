@@ -45,6 +45,7 @@ abstract class PublicationExtension {
         licenses.add(License(name, url))
     }
 
+    @JvmOverloads
     fun developer(id: String, name: String = id) {
         developers.add(Developer(id, name))
     }

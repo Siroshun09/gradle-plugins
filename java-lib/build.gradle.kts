@@ -27,8 +27,8 @@ gradlePlugin {
 
 dependencies {
     api(projects.gradlePluginsJcommon)
-    implementation(projects.gradlePluginsMavenPublication)
-    implementation(projects.gradlePluginsMavenCentralPortal)
+    api(projects.gradlePluginsMavenPublication)
+    api(projects.gradlePluginsMavenCentralPortal)
 }
 
 tasks.test {
