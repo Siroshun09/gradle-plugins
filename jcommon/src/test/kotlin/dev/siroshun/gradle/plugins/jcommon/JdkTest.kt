@@ -42,7 +42,7 @@ class JdkTest {
     @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#matrix")
     fun `release is applied to javac and the build JDK is the highest testOn`(version: String, mode: BuildMode) {
         val outcome = Builds.run(project("jdk { release = 21; testOn(21, 25) }"), version, mode, "-q", "show")
-        assertEquals(listOf("release=21 buildJdk=25 extra=[testOn21] published=21"), outcome.lines())
+        assertEquals(listOf("release=21 buildJdk=25 extra=[testOn21, testOn25] published=21"), outcome.lines())
     }
 
     @ParameterizedTest(name = "{0}")
@@ -51,7 +51,7 @@ class JdkTest {
         val project = project("jdk { release = 21; testOn(21, 25) }")
         val check = Builds.run(project, version, BuildMode.PLAIN, "check", "--dry-run").output()
         val quick = Builds.run(project, version, BuildMode.PLAIN, "quick", "--dry-run").output()
-        assertTrue(":testOn21 SKIPPED" in check && ":test SKIPPED" in check, check)
+        assertTrue(":testOn21 SKIPPED" in check && ":test SKIPPED" in check && ":testOn25" !in check, check)
         assertTrue(":test SKIPPED" in quick && ":testOn21" !in quick, quick)
     }
 
@@ -108,5 +108,11 @@ class JdkTest {
         Builds.run(project, version, BuildMode.ISOLATED_PROJECTS, "-q", "quick")
         val report = dir.resolve("build/test-results/test/TEST-SampleTest.xml").toFile().readText()
         assertTrue(report.contains("tests=\"1\""), report)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a project without a release can still be asked what it is`(version: String) {
+        Builds.run(project(""), version, BuildMode.PLAIN, "-q", "help")
     }
 }
