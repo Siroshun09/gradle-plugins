@@ -35,6 +35,7 @@ sequenceOf(
     "jcommon",
     "maven-central-portal",
     "maven-publication",
+    "paper-nms",
     "paper-plugin",
     "plugin-jar",
     "velocity-plugin",
