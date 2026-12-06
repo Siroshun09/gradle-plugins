@@ -63,6 +63,7 @@ class PaperPluginTest {
         assertTrue("org/bukkit/PaperMarker.txt" !in names, names.toString())
         val yml = ZipFile(jar.toFile()).use { zip -> zip.getInputStream(zip.getEntry("plugin.yml")).readBytes().decodeToString() }
         assertEquals("name: Sample\nversion: 1.2.3\napi-version: \"26.3\"\n", yml)
+        assertEquals(listOf("sample-1.2.3.jar"), Files.list(dir.resolve("build/libs")).use { it.map { p -> p.fileName.toString() }.toList() })
     }
 
     @ParameterizedTest(name = "{0}")
