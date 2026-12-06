@@ -10,7 +10,7 @@ object SummaryFormat {
      */
     fun lines(summary: TestSummary, buildFailure: String?): List<String> {
         if (summary.total == 0) {
-            return if (buildFailure == null) emptyList() else listOf("FAIL build: $buildFailure")
+            return listOfNotNull(buildFailure?.let { "FAIL build: $it" })
         }
         val lines = mutableListOf(
             "${status(summary, buildFailure)} test: ${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped " +

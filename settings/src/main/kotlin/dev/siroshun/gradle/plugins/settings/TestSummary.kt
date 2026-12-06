@@ -18,8 +18,6 @@ data class TestSummary(
     val total: Int get() = passed + failed + skipped
 
     companion object {
-        val EMPTY = TestSummary(0, 0, 0, 0.0, emptyList())
-
         /** Reads JUnit XML reports (the format Gradle's `Test` task writes). */
         fun fromXml(files: List<Path>): TestSummary {
             var tests = 0
@@ -27,9 +25,9 @@ data class TestSummary(
             var skipped = 0
             var seconds = 0.0
             val failures = mutableListOf<TestFailure>()
+            val factory = DocumentBuilderFactory.newInstance()
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             for (file in files) {
-                val factory = DocumentBuilderFactory.newInstance()
-                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
                 // A partially written or foreign XML file must not break the summary: skip it.
                 val suite = try {
                     factory.newDocumentBuilder().parse(file.toFile()).documentElement
@@ -48,7 +46,7 @@ data class TestSummary(
                     val className = case.getAttribute("classname")
                     failures += TestFailure(
                         test = "$className.${case.getAttribute("name")}",
-                        location = location(problem.textContent, className.substringAfterLast('.')),
+                        location = location(problem.textContent, className),
                         message = problem.getAttribute("message")
                             .ifEmpty { problem.textContent.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() },
                     )

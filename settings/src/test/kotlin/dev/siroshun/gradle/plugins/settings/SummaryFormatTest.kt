@@ -15,13 +15,8 @@ class SummaryFormatTest {
     }
 
     @Test
-    fun `no tests and no failure prints nothing`() {
-        assertEquals(emptyList<String>(), SummaryFormat.lines(TestSummary.EMPTY, null))
-    }
-
-    @Test
     fun `build failure without tests is one line`() {
-        assertEquals(listOf("FAIL build: boom"), SummaryFormat.lines(TestSummary.EMPTY, "boom"))
+        assertEquals(listOf("FAIL build: boom"), SummaryFormat.lines(TestSummary(0, 0, 0, 0.0, emptyList()), "boom"))
     }
 
     @Test

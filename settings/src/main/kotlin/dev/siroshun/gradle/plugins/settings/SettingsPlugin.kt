@@ -84,7 +84,7 @@ abstract class SettingsPlugin : Plugin<Settings> {
                     if (dir.fileName?.toString() in SKIPPED_DIRECTORIES) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
 
                 override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    if (file.toString().endsWith(".xml") && isTestResult(file) && attrs.lastModifiedTime().toMillis() >= startMillis) {
+                    if (isTestResult(file) && attrs.lastModifiedTime().toMillis() >= startMillis) {
                         reports.add(file)
                     }
                     return FileVisitResult.CONTINUE
@@ -95,11 +95,11 @@ abstract class SettingsPlugin : Plugin<Settings> {
             return reports
         }
 
-        // build/test-results/<task>/TEST-*.xml (not the binary results)
+        // build/test-results/<task>/TEST-*.xml
         private fun isTestResult(file: Path): Boolean {
             val names = file.map { it.toString() }
             val i = names.indexOf("test-results")
-            return i > 0 && names[i - 1] == "build" && "binary" !in names
+            return i > 0 && names[i - 1] == "build" && names.last().let { it.startsWith("TEST-") && it.endsWith(".xml") }
         }
     }
 

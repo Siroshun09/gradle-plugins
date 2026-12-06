@@ -7,9 +7,8 @@ import org.gradle.tooling.events.FinishEvent
 import org.gradle.tooling.events.OperationCompletionListener
 
 /**
- * Remembers when the first task of this build started. A new instance is created for every build,
- * also when the configuration cache is reused, so it cannot go stale the way a value captured at
- * configuration time does. A report older than this was not written by this build.
+ * Remembers when the first task of this build started; a report older than this was not written by this build.
+ * Created anew for every build (also when the configuration cache is reused), unlike a value captured at configuration time.
  */
 abstract class BuildClock : BuildService<BuildServiceParameters.None>, OperationCompletionListener {
     private val first = AtomicLong(Long.MAX_VALUE)
