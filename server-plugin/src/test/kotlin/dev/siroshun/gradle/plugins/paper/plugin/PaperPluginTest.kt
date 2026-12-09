@@ -63,7 +63,17 @@ class PaperPluginTest {
         assertTrue("org/bukkit/PaperMarker.txt" !in names, names.toString())
         val yml = ZipFile(jar.toFile()).use { zip -> zip.getInputStream(zip.getEntry("plugin.yml")).readBytes().decodeToString() }
         assertEquals("name: Sample\nversion: 1.2.3\napi-version: \"26.3\"\n", yml)
+        val manifest = ZipFile(jar.toFile()).use { zip -> zip.getInputStream(zip.getEntry("META-INF/MANIFEST.MF")).readBytes().decodeToString() }
+        assertTrue("Implementation-Version: 1.2.3" in manifest, manifest)
         assertEquals(listOf("sample-1.2.3.jar"), Files.list(dir.resolve("build/libs")).use { it.map { p -> p.fileName.toString() }.toList() })
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `the project can set Implementation-Version itself`(version: String) {
+        Builds.run(plugin(block = "tasks.jar { manifest.attributes(\"Implementation-Version\" to \"custom\") }"), version, BuildMode.PLAIN, "-q", "shadowJar")
+        val manifest = ZipFile(dir.resolve("build/libs/sample-1.2.3.jar").toFile()).use { zip -> zip.getInputStream(zip.getEntry("META-INF/MANIFEST.MF")).readBytes().decodeToString() }
+        assertTrue("Implementation-Version: custom" in manifest, manifest)
     }
 
     @ParameterizedTest(name = "{0}")
