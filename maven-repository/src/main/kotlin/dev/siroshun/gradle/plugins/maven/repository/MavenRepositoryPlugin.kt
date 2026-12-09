@@ -58,6 +58,8 @@ abstract class MavenRepositoryPlugin : Plugin<Project> {
             group = "publishing"
             description = "Copies the staged modules into the Maven repository directory."
             dependsOn(check)
+            // A publishing task: it always runs, so what was changed in the directory since the last run is put right too.
+            outputs.upToDateWhen { false }
             from(stagedFiles)
             into(extension.directory)
             val directory = extension.directory
