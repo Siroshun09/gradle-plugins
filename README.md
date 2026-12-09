@@ -101,6 +101,21 @@ centralPortal { modules(":api", ":io-gson") }
 
 v1's `mavenCentralPortal { }` (`stagingDirectory`, `bundledZipFile`, `publishSnapshot`) is removed.
 
+### maven-repository
+
+Plugin for collecting what `maven-publication` staged into one directory in the Maven repository layout, for example the source of a static site that serves a repository (v2).
+
+```kotlin
+plugins { id("dev.siroshun.gradle.plugins.maven-repository") }
+
+mavenRepository {
+    modules(":api", ":io-gson")                         // each applies maven-publication
+    directory = layout.projectDirectory.dir("repository")
+}
+```
+
+`copyToMavenRepository` copies the modules' staging directories into `directory`. Earlier versions already there are kept and listed in `maven-metadata.xml`; a version that is collected again is replaced as a whole. `maven-metadata.xml` (with md5 and sha1 checksums) of the collected artifacts is regenerated from the version directories. `checkMavenRepository` (run first) reports unset modules or directory and modules that do not publish. Artifacts are signed only when `signing.gnupg.keyName` is set, as for any staging.
+
 ### paper-plugin
 
 Plugin for a Paper / Folia plugin (v2): `jcommon` with `jdk.release` defaulting to 25, the Paper API, the descriptor and a jar that bundles the `implementation` dependencies.
@@ -120,7 +135,7 @@ paperPlugin {
 `run-paper` is applied by this plugin (do not apply it yourself; remove `alias(libs.plugins.run.paper)` and its version, which would fail with "already on the classpath"; `xyz.jpenilla:run-task` comes from the Gradle Plugin Portal, which `pluginManagement` has by default): `runServer` gets its Minecraft version from `paper(...)`, and `downloadLuckPerms` (run before `runServer` with `runWithLuckPerms()`) fetches the latest LuckPerms for Bukkit from LuckPerms' metadata API.
 
 - `${projectVersion}` and `${minecraftVersion}` in the descriptor are replaced; any other placeholder fails the build, naming it. `verifyPluginDescriptor` (part of `check`) fails when the descriptor is missing.
-- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain `jar` task is disabled). The PaperMC repository is added to the project's repositories for `io.papermc`, `com.velocitypowered`, `net.kyori`, `com.mojang` and `net.md-5` only; declare `mavenCentral()` (and the rest) yourself.
+- The plugin jar is `build/libs/<jarName>.jar` (the shadow jar; the plain `jar` task is disabled), and its manifest has `Implementation-Version` (the project version). The PaperMC repository is added to the project's repositories for `io.papermc`, `com.velocitypowered`, `net.kyori`, `com.mojang` and `net.md-5` only; declare `mavenCentral()` (and the rest) yourself.
 - `jdk.release` defaults to 25 (what Paper's current API needs); set it for an older Paper API that runs on Java 21.
 
 ### paper-nms

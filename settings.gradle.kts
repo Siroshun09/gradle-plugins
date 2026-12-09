@@ -34,6 +34,7 @@ sequenceOf(
     "jcommon",
     "maven-central-portal",
     "maven-publication",
+    "maven-repository",
     "paper-nms",
     "server-plugin",
     "settings"
