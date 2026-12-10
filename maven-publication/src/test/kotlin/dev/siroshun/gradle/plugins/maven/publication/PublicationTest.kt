@@ -193,4 +193,88 @@ class PublicationTest {
         assertEquals(listOf("staged=staging"), outcome.lines())
         assertTrue(dir.resolve("sample/build/publication/staging/com/example/sample/1.2.3/sample-1.2.3.pom").exists(), outcome.output())
     }
+
+    // Central needs the marker of a plugin id next to the plugin itself, or `plugins { id(...) }` cannot find it.
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a Gradle plugin project stages its plugin marker with a complete POM`(version: String) {
+        val project = SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
+            .file(
+                "build.gradle.kts",
+                """
+                plugins {
+                    `java-library`
+                    `java-gradle-plugin`
+                    id("dev.siroshun.gradle.plugins.maven-publication")
+                }
+                group = "com.example"
+                version = "1.2.3"
+                gradlePlugin {
+                    plugins.create("greeter") {
+                        id = "com.example.greeter"
+                        implementationClass = "Greeter"
+                    }
+                }
+                $complete
+                """.trimIndent(),
+            )
+            .file("src/main/java/Greeter.java", "/** Greets. */\npublic class Greeter {}\n")
+
+        Builds.run(project, version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
+
+        val marker = dir.resolve("build/publication/staging/com/example/greeter/com.example.greeter.gradle.plugin/1.2.3")
+        val markerPom = marker.resolve("com.example.greeter.gradle.plugin-1.2.3.pom").readText()
+        listOf("<description>Greets people.</description>", "<id>someone</id>", "<name>Apache License, Version 2.0</name>")
+            .forEach { assertTrue(markerPom.contains(it), "$it is missing from the marker POM:\n$markerPom") }
+        assertTrue(staged().resolve("sample-1.2.3.jar").exists())
+        assertTrue(staged().resolve("sample-1.2.3.pom").exists())
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a Gradle plugin project with an incomplete POM stages nothing and its marker is signed with a key`(version: String) {
+        fun pluginProject(publication: String) = SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
+            .file(
+                "build.gradle.kts",
+                """
+                plugins {
+                    `java-library`
+                    `java-gradle-plugin`
+                    id("dev.siroshun.gradle.plugins.maven-publication")
+                }
+                group = "com.example"
+                version = "1.2.3"
+                gradlePlugin { plugins.create("greeter") { id = "com.example.greeter"; implementationClass = "Greeter" } }
+                $publication
+                """.trimIndent(),
+            )
+            .file("src/main/java/Greeter.java", "/** Greets. */\npublic class Greeter {}\n")
+
+        val output = Builds.runAndFail(pluginProject(""), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository").output()
+        assertTrue(output.contains("Invalid publication"), output)
+        assertFalse(dir.resolve("build/publication/staging").exists())
+
+        ThrowawayGpgKey.create().use { key ->
+            Builds.run(
+                pluginProject(complete), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository",
+                *key.gradleArguments().toTypedArray(),
+            )
+            val markerDir = dir.resolve("build/publication/staging/com/example/greeter/com.example.greeter.gradle.plugin/1.2.3")
+            val pom = markerDir.resolve("com.example.greeter.gradle.plugin-1.2.3.pom")
+            assertTrue(key.verifies(markerDir.resolve("${pom.name}.asc"), pom), "the marker POM is not signed")
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a publication of the project's own is not staged`(version: String) {
+        val extra = """
+            publishing.publications.create<MavenPublication>("docs") { artifactId = "docs"; from(components["java"]) }
+        """.trimIndent()
+        Builds.run(project("$complete\n$extra"), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
+        assertTrue(staged().exists())
+        assertFalse(dir.resolve("build/publication/staging/com/example/docs").exists())
+    }
 }
