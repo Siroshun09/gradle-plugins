@@ -78,7 +78,7 @@ publication {
 
 It publishes the jar with its sources and javadoc jars and a POM made from the block to `build/publication/staging` (emptied before each publish), and exposes that directory as the `centralStaging` configuration. Artifacts are signed when `signing.gnupg.keyName` is set (with `signing.gnupg.*`); otherwise they stay unsigned. `verifyPublication` (part of `check` and of every publish to staging) lists what Maven Central requires but the block does not set.
 
-Each Java subproject needs its own `publication { }` block (there is no root-level sharing). Only the `maven` publication this plugin creates is staged and verified.
+Each Java subproject needs its own `publication { }` block (there is no root-level sharing). In a Gradle plugin project (`java-gradle-plugin`), the plugin's own publications (the jar and one marker per plugin id) are staged with the same POM, instead of a `maven` publication.
 
 v1's `mavenPublication { }` (arbitrary `pom` actions, repositories) is removed.
 

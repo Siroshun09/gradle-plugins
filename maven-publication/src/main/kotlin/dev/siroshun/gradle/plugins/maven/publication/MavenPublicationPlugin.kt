@@ -4,6 +4,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
+import org.gradle.api.tasks.Delete
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
@@ -62,56 +63,64 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
         project.run {
             // Only a complete POM is staged, and into an empty directory: not next to the leftovers of an earlier
             // version. (The directory is emptied after the verification, so a failed check keeps the last staging.)
-            // This is the one publication of this plugin, not e.g. the marker publications of java-gradle-plugin.
+            val cleanStaging = tasks.register("cleanPublicationStaging", Delete::class.java) {
+                delete(stagingDir)
+                mustRunAfter(verify)
+            }
             tasks.withType(PublishToMavenRepository::class.java).configureEach {
-                if (name == STAGING_TASK) {
-                    dependsOn(verify)
-                    doFirst { stagingDir.get().asFile.deleteRecursively() }
+                // The repository is not set yet when the task is created, so the task name tells which one it is for.
+                if (name.endsWith("To${STAGING_REPOSITORY.replaceFirstChar { it.uppercase() }}Repository")) {
+                    dependsOn(verify, cleanStaging)
                 }
             }
             extensions.getByType(JavaPluginExtension::class.java).apply {
                 withSourcesJar()
                 withJavadocJar()
             }
-            val publication = publishing.publications.create(PUBLICATION, MavenPublication::class.java) {
-                from(components.getByName("java"))
-                pom {
-                    name.set(project.name)
-                    extension.description.orNull?.let { description.set(it) }
-                    extension.githubRepository?.let { repo ->
-                        url.set("https://github.com/$repo")
-                        scm {
-                            connection.set("scm:git:https://github.com/$repo.git")
-                            developerConnection.set("scm:git@github.com:$repo.git")
-                            url.set("https://github.com/$repo")
-                        }
-                        issueManagement {
-                            system.set("GitHub Issues")
-                            url.set("https://github.com/$repo/issues")
-                        }
-                    }
-                    licenses {
-                        extension.licenses.distinct().forEach { l -> license { name.set(l.name); url.set(l.url) } }
-                    }
-                    developers {
-                        extension.developers.forEach { d -> developer { id.set(d.id); name.set(d.name) } }
-                    }
+            // A Gradle plugin project has its own publications (the plugin and one marker per plugin id, which
+            // java-gradle-plugin creates later), and they all go to staging: there is no `maven` publication to add.
+            if (!plugins.hasPlugin("java-gradle-plugin")) {
+                publishing.publications.create(PUBLICATION, MavenPublication::class.java) { from(components.getByName("java")) }
+            }
+            publishing.publications.withType(MavenPublication::class.java).configureEach {
+                configurePom(project, extension)
+                configureSigning(this)
+            }
+            exposeStaging(stagingDir)
+        }
+    }
+
+    private fun MavenPublication.configurePom(project: Project, extension: PublicationExtension) {
+        pom {
+            name.set(project.name)
+            extension.description.orNull?.let { description.set(it) }
+            extension.githubRepository?.let { repo ->
+                url.set("https://github.com/$repo")
+                scm {
+                    connection.set("scm:git:https://github.com/$repo.git")
+                    developerConnection.set("scm:git@github.com:$repo.git")
+                    url.set("https://github.com/$repo")
+                }
+                issueManagement {
+                    system.set("GitHub Issues")
+                    url.set("https://github.com/$repo/issues")
                 }
             }
-            configureSigning(publication)
-            exposeStaging(stagingDir)
+            licenses {
+                extension.licenses.distinct().forEach { l -> license { name.set(l.name); url.set(l.url) } }
+            }
+            developers {
+                extension.developers.forEach { d -> developer { id.set(d.id); name.set(d.name) } }
+            }
         }
     }
 
     private fun Project.configureSigning(publication: MavenPublication) {
         val signing = extensions.getByType(SigningExtension::class.java)
         // Without a key (a developer's machine) the artifacts stay unsigned; the Central bundle refuses them later.
-        if (providers.gradleProperty("signing.gnupg.keyName").isPresent) {
-            signing.useGpgCmd()
-            signing.isRequired = true
-        } else {
-            signing.isRequired = false
-        }
+        val hasKey = providers.gradleProperty("signing.gnupg.keyName").isPresent
+        if (hasKey) signing.useGpgCmd()
+        signing.isRequired = hasKey
         signing.sign(publication)
     }
 
@@ -126,7 +135,7 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
     companion object {
         const val PUBLICATION = "maven"
         const val STAGING_REPOSITORY = "staging"
-        const val STAGING_TASK = "publishMavenPublicationToStagingRepository"
+        const val STAGING_TASK = "publishAllPublicationsToStagingRepository"
         const val STAGING_CONFIGURATION = "centralStaging"
         val STAGING_ATTRIBUTE: Attribute<String> = Attribute.of("dev.siroshun.gradle.plugins.publication", String::class.java)
     }
