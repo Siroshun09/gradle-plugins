@@ -1,5 +1,8 @@
 name: Java CI (Gradle)
-on: [ push, pull_request ]
+on:
+  push:
+    branches: [ main, '1.x' ]
+  pull_request:
 permissions:
   checks: write
 
