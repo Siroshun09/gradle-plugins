@@ -6,13 +6,13 @@ import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.Delete
-import org.gradle.api.tasks.TaskProvider
-import org.gradle.jvm.tasks.Jar
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.maven.plugins.MavenPublishPlugin
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
+import org.gradle.api.tasks.Delete
+import org.gradle.api.tasks.TaskProvider
+import org.gradle.jvm.tasks.Jar
 import org.gradle.plugins.signing.Sign
 import org.gradle.plugins.signing.SigningExtension
 import org.gradle.plugins.signing.SigningPlugin
@@ -90,9 +90,14 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
             if (hasKey) signing.useGpgCmd()
             signing.isRequired = hasKey
             // Not any other publication of the project: those are the user's own.
-            publishing.publications.withType(MavenPublication::class.java).matching { it.name in OWN_PUBLICATIONS || it.name.endsWith("PluginMarkerMaven") }.configureEach {
+            publishing.publications.withType(MavenPublication::class.java).matching { isOwn(it.name) }.configureEach {
                 configurePom(project, extension)
                 signing.sign(this)
+            }
+            // Only this plugin's own publications are staged (and so bundled): the others are the user's.
+            publishing.publications.withType(MavenPublication::class.java).matching { !isOwn(it.name) }.configureEach {
+                val stagingTask = "publish${name.replaceFirstChar { it.uppercase() }}PublicationTo${STAGING_REPOSITORY.replaceFirstChar { it.uppercase() }}Repository"
+                tasks.withType(PublishToMavenRepository::class.java).matching { it.name == stagingTask }.configureEach { enabled = false }
             }
             exposeStaging(stagingDir)
         }
@@ -102,7 +107,7 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
         pom {
             // A marker comes with the name of its plugin.
             if (!name.isPresent) name.set(project.name)
-            extension.description.orNull?.let { description.set(it) }
+            if (!description.isPresent) extension.description.orNull?.let { description.set(it) }
             extension.githubRepository?.let { repo ->
                 url.set("https://github.com/$repo")
                 scm {
@@ -135,6 +140,8 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
     companion object {
         const val PUBLICATION = "maven"
         private val OWN_PUBLICATIONS = setOf(PUBLICATION, "pluginMaven")
+
+        private fun isOwn(publication: String) = publication in OWN_PUBLICATIONS || publication.endsWith("PluginMarkerMaven")
         const val STAGING_REPOSITORY = "staging"
         const val STAGING_TASK = "publishAllPublicationsToStagingRepository"
         const val STAGING_CONFIGURATION = "centralStaging"

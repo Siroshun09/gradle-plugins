@@ -266,4 +266,15 @@ class PublicationTest {
             assertTrue(key.verifies(markerDir.resolve("${pom.name}.asc"), pom), "the marker POM is not signed")
         }
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a publication of the project's own is not staged`(version: String) {
+        val extra = """
+            publishing.publications.create<MavenPublication>("docs") { artifactId = "docs"; from(components["java"]) }
+        """.trimIndent()
+        Builds.run(project("$complete\n$extra"), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository")
+        assertTrue(staged().exists())
+        assertFalse(dir.resolve("build/publication/staging/com/example/docs").exists())
+    }
 }
