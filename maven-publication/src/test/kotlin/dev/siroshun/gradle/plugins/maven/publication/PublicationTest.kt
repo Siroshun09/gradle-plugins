@@ -230,4 +230,40 @@ class PublicationTest {
         assertTrue(staged().resolve("sample-1.2.3.jar").exists())
         assertTrue(staged().resolve("sample-1.2.3.pom").exists())
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dev.siroshun.gradle.plugins.testkit.GradleVersions#versions")
+    fun `a Gradle plugin project with an incomplete POM stages nothing and its marker is signed with a key`(version: String) {
+        fun pluginProject(publication: String) = SampleProject(dir)
+            .file("settings.gradle.kts", "rootProject.name = \"sample\"\n")
+            .file(
+                "build.gradle.kts",
+                """
+                plugins {
+                    `java-library`
+                    `java-gradle-plugin`
+                    id("dev.siroshun.gradle.plugins.maven-publication")
+                }
+                group = "com.example"
+                version = "1.2.3"
+                gradlePlugin { plugins.create("greeter") { id = "com.example.greeter"; implementationClass = "Greeter" } }
+                $publication
+                """.trimIndent(),
+            )
+            .file("src/main/java/Greeter.java", "/** Greets. */\npublic class Greeter {}\n")
+
+        val output = Builds.runAndFail(pluginProject(""), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository").output()
+        assertTrue(output.contains("Invalid publication"), output)
+        assertFalse(dir.resolve("build/publication/staging").exists())
+
+        ThrowawayGpgKey.create().use { key ->
+            Builds.run(
+                pluginProject(complete), version, BuildMode.PLAIN, "-q", "publishAllPublicationsToStagingRepository",
+                *key.gradleArguments().toTypedArray(),
+            )
+            val markerDir = dir.resolve("build/publication/staging/com/example/greeter/com.example.greeter.gradle.plugin/1.2.3")
+            val pom = markerDir.resolve("com.example.greeter.gradle.plugin-1.2.3.pom")
+            assertTrue(key.verifies(markerDir.resolve("${pom.name}.asc"), pom), "the marker POM is not signed")
+        }
+    }
 }

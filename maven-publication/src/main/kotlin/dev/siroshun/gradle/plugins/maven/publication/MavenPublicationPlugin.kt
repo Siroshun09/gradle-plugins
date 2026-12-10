@@ -4,14 +4,16 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.file.Directory
-import org.gradle.api.tasks.Delete
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.jvm.tasks.Jar
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.maven.plugins.MavenPublishPlugin
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
+import org.gradle.plugins.signing.Sign
 import org.gradle.plugins.signing.SigningExtension
 import org.gradle.plugins.signing.SigningPlugin
 
@@ -62,29 +64,35 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
     ) {
         project.run {
             // Only a complete POM is staged, and into an empty directory: not next to the leftovers of an earlier
-            // version. (The directory is emptied after the verification, so a failed check keeps the last staging.)
+            // version. The directory is emptied after the verification and after everything that is put into it is
+            // built and signed, so a failure before that keeps the last staging.
             val cleanStaging = tasks.register("cleanPublicationStaging", Delete::class.java) {
                 delete(stagingDir)
-                mustRunAfter(verify)
+                mustRunAfter(verify, tasks.withType(Jar::class.java), tasks.withType(Sign::class.java))
             }
             tasks.withType(PublishToMavenRepository::class.java).configureEach {
-                // The repository is not set yet when the task is created, so the task name tells which one it is for.
-                if (name.endsWith("To${STAGING_REPOSITORY.replaceFirstChar { it.uppercase() }}Repository")) {
-                    dependsOn(verify, cleanStaging)
-                }
+                // Decided when the task graph is built: the repository is not set yet when the task is created.
+                dependsOn(provider { if (repository.name == STAGING_REPOSITORY) listOf(verify, cleanStaging) else emptyList() })
             }
             extensions.getByType(JavaPluginExtension::class.java).apply {
                 withSourcesJar()
                 withJavadocJar()
             }
             // A Gradle plugin project has its own publications (the plugin and one marker per plugin id, which
-            // java-gradle-plugin creates later), and they all go to staging: there is no `maven` publication to add.
+            // java-gradle-plugin creates later), and they are the ones staged: there is no `maven` publication to
+            // add. java-gradle-plugin has to be applied by the time this project is evaluated.
             if (!plugins.hasPlugin("java-gradle-plugin")) {
                 publishing.publications.create(PUBLICATION, MavenPublication::class.java) { from(components.getByName("java")) }
             }
-            publishing.publications.withType(MavenPublication::class.java).configureEach {
+            val signing = extensions.getByType(SigningExtension::class.java)
+            // Without a key (a developer's machine) the artifacts stay unsigned; the Central bundle refuses them later.
+            val hasKey = providers.gradleProperty("signing.gnupg.keyName").isPresent
+            if (hasKey) signing.useGpgCmd()
+            signing.isRequired = hasKey
+            // Not any other publication of the project: those are the user's own.
+            publishing.publications.withType(MavenPublication::class.java).matching { it.name in OWN_PUBLICATIONS || it.name.endsWith("PluginMarkerMaven") }.configureEach {
                 configurePom(project, extension)
-                configureSigning(this)
+                signing.sign(this)
             }
             exposeStaging(stagingDir)
         }
@@ -92,7 +100,8 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
 
     private fun MavenPublication.configurePom(project: Project, extension: PublicationExtension) {
         pom {
-            name.set(project.name)
+            // A marker comes with the name of its plugin.
+            if (!name.isPresent) name.set(project.name)
             extension.description.orNull?.let { description.set(it) }
             extension.githubRepository?.let { repo ->
                 url.set("https://github.com/$repo")
@@ -115,15 +124,6 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
         }
     }
 
-    private fun Project.configureSigning(publication: MavenPublication) {
-        val signing = extensions.getByType(SigningExtension::class.java)
-        // Without a key (a developer's machine) the artifacts stay unsigned; the Central bundle refuses them later.
-        val hasKey = providers.gradleProperty("signing.gnupg.keyName").isPresent
-        if (hasKey) signing.useGpgCmd()
-        signing.isRequired = hasKey
-        signing.sign(publication)
-    }
-
     private fun Project.exposeStaging(stagingDir: Provider<Directory>) {
         val publishToStaging = tasks.named(STAGING_TASK)
         configurations.consumable(STAGING_CONFIGURATION) {
@@ -134,6 +134,7 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
 
     companion object {
         const val PUBLICATION = "maven"
+        private val OWN_PUBLICATIONS = setOf(PUBLICATION, "pluginMaven")
         const val STAGING_REPOSITORY = "staging"
         const val STAGING_TASK = "publishAllPublicationsToStagingRepository"
         const val STAGING_CONFIGURATION = "centralStaging"
