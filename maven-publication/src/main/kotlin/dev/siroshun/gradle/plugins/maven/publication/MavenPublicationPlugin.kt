@@ -89,15 +89,15 @@ abstract class MavenPublicationPlugin : Plugin<Project> {
             val hasKey = providers.gradleProperty("signing.gnupg.keyName").isPresent
             if (hasKey) signing.useGpgCmd()
             signing.isRequired = hasKey
-            // Not any other publication of the project: those are the user's own.
-            publishing.publications.withType(MavenPublication::class.java).matching { isOwn(it.name) }.configureEach {
-                configurePom(project, extension)
-                signing.sign(this)
-            }
-            // Only this plugin's own publications are staged (and so bundled): the others are the user's.
-            publishing.publications.withType(MavenPublication::class.java).matching { !isOwn(it.name) }.configureEach {
-                val stagingTask = "publish${name.replaceFirstChar { it.uppercase() }}PublicationTo${STAGING_REPOSITORY.replaceFirstChar { it.uppercase() }}Repository"
-                tasks.withType(PublishToMavenRepository::class.java).matching { it.name == stagingTask }.configureEach { enabled = false }
+            publishing.publications.withType(MavenPublication::class.java).configureEach {
+                if (isOwn(name)) {
+                    configurePom(project, extension)
+                    signing.sign(this)
+                } else {
+                    // The other publications are the user's: they are not staged (and so not bundled).
+                    val stagingTask = "publish${name.replaceFirstChar { it.uppercase() }}PublicationTo${STAGING_REPOSITORY.replaceFirstChar { it.uppercase() }}Repository"
+                    tasks.withType(PublishToMavenRepository::class.java).matching { it.name == stagingTask }.configureEach { enabled = false }
+                }
             }
             exposeStaging(stagingDir)
         }
