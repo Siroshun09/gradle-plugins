@@ -1,7 +1,7 @@
 [versions]
 # plugins
 shadow = "9.6.1"
-gradle-plugins = "1.9.0"
+gradle-plugins = "1.10.0"
 
 [libraries]
 
